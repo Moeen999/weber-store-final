@@ -4,10 +4,10 @@ import { calculateOrder } from '../services/pricing.js'
 import { notifyNewOrder } from '../services/alerts.js'
 import { randomToken } from '../lib/auth.js'
 import { clean, emailPattern, phonePattern, plain } from '../lib/request.js'
-import { asyncHandler } from '../middleware/error.js'
+import { asyncHandler, isDatabaseOutage } from '../middleware/error.js'
 
 /** POST /api/checkout/orders — creates an order from product ids (prices are computed server-side). */
-export const createOrder = asyncHandler(async (req, res) => {
+export const createOrder = asyncHandler(async (req, res, next) => {
   const body = req.body ?? {}
   const productIds = Array.isArray(body.productIds) ? body.productIds : []
   const currency = body.currency === 'PKR' ? 'PKR' : 'USD'
@@ -53,6 +53,8 @@ export const createOrder = asyncHandler(async (req, res) => {
       },
     })
   } catch (error) {
+    // Atlas becoming unreachable mid-request is not a cart problem — the error handler answers 503.
+    if (isDatabaseOutage(error)) return next(error)
     return res.status(400).json({
       ok: false,
       errors: { cart: error instanceof Error ? error.message : 'Unable to create order.' },

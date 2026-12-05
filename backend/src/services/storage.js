@@ -6,70 +6,146 @@ import { uploadDir } from '../config/paths.js'
 
 const { cloudinary } = env
 
-export const cloudinaryConfigured = () =>
-  Boolean(cloudinary.url || (cloudinary.cloudName && cloudinary.apiKey && cloudinary.apiSecret))
+const CLOUDINARY_URL_PATTERN = /^cloudinary:\/\/([^:]+):([^@]+)@(.+)$/
+const CLOUDINARY_API = 'https://api.cloudinary.com/v1_1'
+const PROOF_FOLDER = 'weber-store/payment-proofs'
+
+/** A payment proof that could not be stored. `status` is what the customer is answered with. */
+export class ProofStorageError extends Error {
+  constructor(message, status = 502) {
+    super(message)
+    this.name = 'ProofStorageError'
+    this.status = status
+  }
+}
+
+/**
+ * Where payment proofs are kept:
+ *   local          — no Cloudinary keys: backend/uploads (development only)
+ *   cloudinary     — keys complete
+ *   misconfigured  — some Cloudinary keys set, but not all of them
+ */
+export function storageStatus() {
+  if (cloudinary.url) {
+    return CLOUDINARY_URL_PATTERN.test(cloudinary.url)
+      ? { mode: 'cloudinary', problem: null }
+      : {
+          mode: 'misconfigured',
+          problem: 'CLOUDINARY_URL must look like cloudinary://api_key:api_secret@cloud_name',
+        }
+  }
+  const keys = [cloudinary.cloudName, cloudinary.apiKey, cloudinary.apiSecret]
+  if (keys.every(Boolean)) return { mode: 'cloudinary', problem: null }
+  if (keys.some(Boolean)) {
+    return {
+      mode: 'misconfigured',
+      problem: 'CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET are all needed',
+    }
+  }
+  return { mode: 'local', problem: null }
+}
 
 /** Credentials from CLOUDINARY_URL (cloudinary://key:secret@cloud) or the separate keys. */
 function credentials() {
-  const match = cloudinary.url.match(/cloudinary:\/\/([^:]+):([^@]+)@(.+)/)
+  const match = cloudinary.url.match(CLOUDINARY_URL_PATTERN)
   if (match) return { apiKey: match[1], apiSecret: match[2], cloudName: match[3] }
   return { apiKey: cloudinary.apiKey, apiSecret: cloudinary.apiSecret, cloudName: cloudinary.cloudName }
 }
 
 /**
- * Signed image upload to the Cloudinary REST API (no SDK). The signature is the
- * SHA-1 of the alphabetically sorted parameters followed by the API secret.
+ * Cloudinary's signing rule (no SDK): SHA-1 of the alphabetically sorted
+ * `key=value` pairs of every other parameter, followed by the API secret.
  */
-async function uploadToCloudinary({ buffer, mimetype, filename, folder }) {
-  const { apiKey, apiSecret, cloudName } = credentials()
-  const params = {
-    folder,
-    public_id: `${Date.now()}-${filename.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9-]/g, '-').slice(-60)}`,
-    timestamp: String(Math.floor(Date.now() / 1000)),
-  }
+function signature(params, apiSecret) {
   const toSign =
     Object.keys(params)
       .sort()
       .map((key) => `${key}=${params[key]}`)
       .join('&') + apiSecret
-  const signature = crypto.createHash('sha1').update(toSign).digest('hex')
+  return crypto.createHash('sha1').update(toSign).digest('hex')
+}
 
+/** Signed call to the Cloudinary REST API (`image/upload`, `image/destroy`). */
+async function cloudinaryRequest(endpoint, { params, file }) {
+  const { apiKey, apiSecret, cloudName } = credentials()
+  const signedParams = { ...params, timestamp: String(Math.floor(Date.now() / 1000)) }
   const form = new FormData()
-  form.set('file', new Blob([buffer], { type: mimetype }), filename)
-  for (const [key, value] of Object.entries({ ...params, api_key: apiKey, signature })) {
+  if (file) form.set('file', new Blob([file.buffer], { type: file.mimetype }), file.name)
+  for (const [key, value] of Object.entries({
+    ...signedParams,
+    api_key: apiKey,
+    signature: signature(signedParams, apiSecret),
+  })) {
     form.set(key, value)
   }
-  const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
-    method: 'POST',
-    body: form,
-    signal: AbortSignal.timeout(20_000),
-  })
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    throw new Error(data?.error?.message || `Cloudinary upload failed (${response.status})`)
+
+  let response
+  try {
+    response = await fetch(`${CLOUDINARY_API}/${cloudName}/image/${endpoint}`, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(20_000),
+    })
+  } catch (error) {
+    throw new Error(
+      error.name === 'TimeoutError'
+        ? 'Cloudinary did not answer within 20 seconds'
+        : `Cloudinary is unreachable (${error.cause?.code ?? error.message})`,
+    )
   }
-  // `path` holds the Cloudinary URL for provider "cloudinary" (the local file path otherwise).
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || data?.error) {
+    const detail = data?.error?.message ?? data?.message
+    throw new Error(
+      typeof detail === 'string'
+        ? detail
+        : detail
+          ? JSON.stringify(detail)
+          : `Cloudinary ${endpoint} failed (HTTP ${response.status})`,
+    )
+  }
+  return data
+}
+
+async function uploadToCloudinary({ buffer, mimetype, filename }) {
+  // The random prefix keeps the public link of a proof unguessable.
+  const name = filename.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9-]/g, '-').slice(-60)
+  const publicId = `${crypto.randomBytes(6).toString('hex')}-${Date.now().toString(36)}-${name}`
+  const data = await cloudinaryRequest('upload', {
+    params: { folder: PROOF_FOLDER, public_id: publicId },
+    file: { buffer, mimetype, name: filename },
+  })
+  if (typeof data.secure_url !== 'string') {
+    throw new Error('Cloudinary returned no URL for the uploaded proof')
+  }
   return { provider: 'cloudinary', path: data.secure_url, publicId: data.public_id }
 }
 
 /**
- * Stores a payment proof screenshot. Uses Cloudinary when it is configured,
- * otherwise (or if Cloudinary is unreachable) the local `backend/uploads` folder.
+ * Stores a customer's payment screenshot. Once Cloudinary is configured the file
+ * goes there and nowhere else: a failed upload is reported to the customer rather
+ * than quietly written to this server's disk, which disappears on most hosts.
+ * Only an unconfigured (development) server keeps files in backend/uploads.
  */
 export async function storeProof({ buffer, mimetype, filename, orderReference }) {
   const base = { filename, mimetype, size: buffer.length, orderReference }
-  if (cloudinaryConfigured()) {
+  const status = storageStatus()
+  if (status.mode === 'misconfigured') throw new ProofStorageError(status.problem, 503)
+  if (status.mode === 'cloudinary') {
     try {
-      return {
-        ...base,
-        ...(await uploadToCloudinary({ buffer, mimetype, filename, folder: 'weber-store/payment-proofs' })),
-      }
+      return { ...base, ...(await uploadToCloudinary({ buffer, mimetype, filename })) }
     } catch (error) {
-      console.error('[storage] Cloudinary upload failed — saving locally instead:', error.message)
+      throw new ProofStorageError(error.message)
     }
   }
   await fs.mkdir(uploadDir, { recursive: true })
   const filePath = path.join(uploadDir, filename)
   await fs.writeFile(filePath, buffer)
   return { ...base, provider: 'local', path: filePath }
+}
+
+/** Removes a Cloudinary-stored proof. Local files are left alone. */
+export async function deleteProof(publicId) {
+  if (!publicId || storageStatus().mode !== 'cloudinary') return
+  await cloudinaryRequest('destroy', { params: { public_id: publicId, invalidate: '1' } })
 }

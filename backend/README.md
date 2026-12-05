@@ -16,18 +16,17 @@ browser ──► Next.js (:3000)  ──/api/* rewrites──►  this API (:50
 
 | Key | File | Used for |
 | --- | --- | --- |
-| `PAYLOAD_SECRET` | `frontend/.env` | Payload CMS (part of the Figma template the storefront was built on) |
 | `BACKEND_URL` | `frontend/.env` | Proxy target for `/api/*` (default `http://localhost:5000`) |
 | `MONGODB_URI` | `backend/.env` | Atlas connection string (keep a db name in the path) |
 | `JWT_SECRET`, `ADMIN_SECRET` | `backend/.env` | Reseller sessions / `/api/admin/*` protection |
 | `RESEND_APIKEY`, `RESEND_FROM_EMAIL`, `RESEND_REPLY_TO`, `NOTIFY_EMAIL` | `backend/.env` | All outgoing email (Resend) |
 | `APP_OPENAI_API_KEY` | `backend/.env` | Weber AI Assistant |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | `backend/.env` | Optional Telegram alerts to the admin chat |
-| `CLOUDINARY_URL` (or `CLOUDINARY_CLOUD_NAME` + `_API_KEY` + `_API_SECRET`) | `backend/.env` | Optional — upload payment proofs to Cloudinary instead of `backend/uploads/` |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | `backend/.env` | Payment proof screenshots are stored on Cloudinary — nothing is saved on this server. Check the keys with `npm run check:cloudinary` |
 | `SITE_URL`, `CORS_ORIGIN`, `PORT` | `backend/.env` | Storefront URL (reset links, AI page knowledge), origins, port |
 
-`RESEND_*` are also read by the Payload admin "Email notifications" page, so they exist
-in `frontend/.env` too. Never commit either `.env` file (both are git-ignored).
+The storefront's own `.env` only needs `BACKEND_URL`. Never commit either `.env` file
+(both are git-ignored).
 
 > **Resend only delivers from a domain you verified** at https://resend.com/domains — it
 > cannot send *from* a `gmail.com` address. Add your domain there and set e.g.
@@ -131,8 +130,8 @@ backend/
 │   ├── lib/                 # auth (scrypt + JWT cookies), email (Resend), telegram, rate limit
 │   ├── config/              # env, db, paths, register.mjs + ts-hooks.mjs
 │   └── shared/index.js      # re-exports the storefront's shared TS modules
-├── scripts/                 # import-graph.mjs (dependency report), seed-payment-settings.mjs
-└── uploads/                 # payment proof screenshots when Cloudinary is not configured (git-ignored)
+├── scripts/                 # check-cloudinary.mjs, import-graph.mjs, seed-payment-settings.mjs
+└── uploads/                 # only while Cloudinary is not configured (git-ignored)
 ```
 
 ### One source of truth for prices and rules

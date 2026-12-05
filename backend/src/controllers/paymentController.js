@@ -7,7 +7,7 @@ import { getPaymentSettings } from '../models/PaymentSettings.js'
 import { clean, plain, tokensMatch } from '../lib/request.js'
 import { asyncHandler } from '../middleware/error.js'
 import { notifyPaymentSubmitted, sendPaymentSubmissionEmail } from '../services/alerts.js'
-import { storeProof } from '../services/storage.js'
+import { ProofStorageError, storeProof } from '../services/storage.js'
 
 const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const allowedMethods = new Set(['bank_transfer', 'jazzcash', 'binance', 'easypaisa'])
@@ -244,12 +244,22 @@ export const submitPayment = [
 
     const safeName = proof.originalname.replace(/[^a-zA-Z0-9._-]/g, '-').slice(-120)
     const filename = `${orderReference}-${Date.now()}-${safeName}`
-    const storedProof = await storeProof({
-      buffer: proof.buffer,
-      mimetype: proof.mimetype,
-      filename,
-      orderReference,
-    })
+    let storedProof
+    try {
+      storedProof = await storeProof({
+        buffer: proof.buffer,
+        mimetype: proof.mimetype,
+        filename,
+        orderReference,
+      })
+    } catch (error) {
+      // Nothing is saved and the order is untouched, so the customer can simply retry.
+      console.error('[payment] proof was not stored:', error.message)
+      return res.status(error instanceof ProofStorageError ? error.status : 502).json({
+        ok: false,
+        message: 'We could not save your payment screenshot, so nothing was submitted yet. Please try again.',
+      })
+    }
 
     const submission = await PaymentSubmission.create({
       orderReference,
