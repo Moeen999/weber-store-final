@@ -1,0 +1,64 @@
+# Weber Store
+
+```
+weber-store/
+├── frontend/   Next.js 16 + Tailwind storefront  → http://localhost:3000
+├── backend/    Express + MongoDB Atlas API       → http://localhost:5000
+└── scripts/    `dev.mjs` — runs both together
+```
+
+The storefront calls `/api/*`, which Next.js proxies to the backend (`frontend/next.config.ts`
+rewrites + `BACKEND_URL`), so both servers must be running.
+
+## First-time setup
+
+```bash
+npm run setup        # installs backend/ and frontend/ dependencies
+```
+
+Then open `backend/.env` and add your Atlas connection string:
+
+```
+MONGODB_URI=mongodb+srv://USER:PASS@cluster0.xxxxx.mongodb.net/weber_store?retryWrites=true&w=majority
+```
+
+All other keys are already filled in (`RESEND_*`, `APP_OPENAI_API_KEY`, …). See
+`backend/README.md` for every variable and what it does.
+
+The bank / JazzCash / Binance receiving details shown on the payment page live in the
+database. They are already seeded; to change them, edit `backend/scripts/seed-payment-settings.mjs`
+and run it once:
+
+```bash
+cd backend
+npm run seed:payment-settings
+```
+
+## Run everything (one command, one terminal)
+
+```bash
+npm run dev
+```
+
+- Storefront: http://localhost:3000
+- API health: http://localhost:5000/api/health (`"db": true` once `MONGODB_URI` is set)
+
+Output is prefixed with `[backend]` and `[frontend]`. Press `Ctrl+C` to stop both.
+
+### Or run them separately (two terminals)
+
+```bash
+npm run dev:backend     # terminal 1 — start this first
+npm run dev:frontend    # terminal 2
+```
+
+> `ECONNREFUSED localhost:5000` in the frontend terminal only means the backend is not
+> running — start it and the error goes away.
+
+## Where the data lives
+
+- **Products and prices** — code, in `frontend/src/data/catalogue.ts` (unchanged). The backend
+  imports the same file, so the API always charges exactly what the storefront shows.
+- **Orders, payment proofs, resellers, reviews, payment receiving details** — MongoDB Atlas.
+  These are created through the website and managed with the admin endpoints in
+  `backend/README.md`.

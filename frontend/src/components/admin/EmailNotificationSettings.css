@@ -1,0 +1,19 @@
+.email-notification-settings {
+  max-width: 860px;
+}
+
+.email-notification-settings table {
+  width: 100%;
+  margin: 24px 0;
+  border-collapse: collapse;
+}
+
+.email-notification-settings th,
+.email-notification-settings td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--theme-elevation-150);
+}
+
+.email-notification-settings th {
+  text-align: left;
+}

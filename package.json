@@ -1,0 +1,12 @@
+{
+  "name": "weber-store",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Weber Store — Next.js storefront (frontend/) + Express + MongoDB API (backend/)",
+  "scripts": {
+    "setup": "npm install --prefix backend && npm install --prefix frontend",
+    "dev": "node scripts/dev.mjs",
+    "dev:backend": "npm run dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend"
+  }
+}

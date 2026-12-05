@@ -1,0 +1,12 @@
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+/** backend/src/config */
+const here = path.dirname(fileURLToPath(import.meta.url))
+
+/** Project root (the Next.js app). The frontend and backend live in one repo. */
+export const projectRoot = path.resolve(here, '../../..')
+export const frontendSrc = path.join(projectRoot, 'frontend', 'src')
+export const frontendSrcUrl = `${pathToFileURL(frontendSrc).href}/`
+export const backendRoot = path.resolve(here, '../..')
+export const uploadDir = path.join(backendRoot, 'uploads')

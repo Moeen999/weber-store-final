@@ -1,0 +1,26 @@
+{
+  "name": "weber-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Weber Store API — Node + Express + MongoDB (Atlas), ES modules",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --import ./src/config/register.mjs --disable-warning=ExperimentalWarning --watch src/server.js",
+    "start": "node --import ./src/config/register.mjs --disable-warning=ExperimentalWarning src/server.js",
+    "graph": "node scripts/import-graph.mjs ../frontend",
+    "seed:payment-settings": "node scripts/seed-payment-settings.mjs"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^5.1.0",
+    "mongoose": "^8.9.0",
+    "multer": "^1.4.5-lts.1",
+    "openai": "^7.56.0",
+    "qrcode": "^1.5.4"
+  }
+}
