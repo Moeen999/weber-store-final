@@ -45,7 +45,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {renderHeadCustomCode(customScripts?.headStart, 'head-start')}
         {renderHeadCustomCode(customScripts?.headEnd, 'head-end')}
       </head>
-      <body className="min-h-screen antialiased">
+      {/* Browser extensions can add attributes to <body> before React loads; don't report that as a mismatch. */}
+      <body className="min-h-screen antialiased" suppressHydrationWarning>
         <BodyCustomCode html={customScripts?.bodyStart} />
         {addBypassLinks && (
           <a className="figma-bypass-link" href="#root">

@@ -7,7 +7,20 @@ export class HttpError extends Error {
   }
 }
 
-export const dbState = { ready: false }
+/**
+ * `ready` — MongoDB is connected right now; `configured` — a connection string is present;
+ * `retrying` — a connection attempt failed and the background retries have started.
+ */
+export const dbState = { ready: false, configured: false, retrying: false }
+
+export const DB_UNREACHABLE = 'The database is temporarily unreachable. Please try again shortly.'
+
+/** True for the errors the driver raises while Atlas cannot be reached. */
+export const isDatabaseOutage = (error) =>
+  /^(Mongoose)?(Mongo)?(ServerSelection|Network|NotConnected|NetworkTimeout)Error$/.test(
+    String(error?.name ?? ''),
+  ) ||
+  /buffering timed out|before initial connection is complete/i.test(String(error?.message ?? ''))
 
 export function notFound(_req, res) {
   res.status(404).json({ error: 'Not found' })
@@ -19,6 +32,11 @@ export function errorHandler(err, _req, res, _next) {
     return res
       .status(err.status)
       .json({ error: err.message, ...(err.code ? { code: err.code } : {}) })
+  }
+  // The request hit the database exactly while Atlas became unreachable.
+  if (isDatabaseOutage(err)) {
+    console.warn('[error] database temporarily unreachable:', err.message)
+    return res.status(503).json({ error: DB_UNREACHABLE })
   }
   // Malformed / oversized JSON bodies from express.json()
   if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON body' })
@@ -35,10 +53,13 @@ export const asyncHandler = (fn) => (req, res, next) => {
   Promise.resolve(fn(req, res, next)).catch(next)
 }
 
-/** Blocks the request unless MongoDB is configured and connected. */
+/** Blocks the request while MongoDB is not connected (no connection string, or Atlas unreachable). */
 export function requireDB(_req, _res, next) {
-  if (!dbState.ready) {
-    return next(new HttpError(503, 'Database is not connected. Add MONGODB_URI to backend/.env.'))
-  }
-  next()
+  if (dbState.ready) return next()
+  next(
+    new HttpError(
+      503,
+      dbState.configured ? DB_UNREACHABLE : 'Database is not connected. Add MONGODB_URI to backend/.env.',
+    ),
+  )
 }

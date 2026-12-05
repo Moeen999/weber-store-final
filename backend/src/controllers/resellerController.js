@@ -16,7 +16,7 @@ import {
 } from '../lib/auth.js'
 import { clientIp, plain } from '../lib/request.js'
 import { rateLimit } from '../lib/rateLimit.js'
-import { asyncHandler } from '../middleware/error.js'
+import { asyncHandler, isDatabaseOutage } from '../middleware/error.js'
 import { calculateOrder } from '../services/pricing.js'
 import {
   notifyNewReseller,
@@ -245,7 +245,7 @@ export const listOrders = asyncHandler(async (req, res) => {
 })
 
 /** POST /api/reseller/orders — places a dashboard order (WB-R-…) for the signed-in reseller. */
-export const createResellerOrder = asyncHandler(async (req, res) => {
+export const createResellerOrder = asyncHandler(async (req, res, next) => {
   if (!req.reseller || req.reseller.approvalStatus === 'suspended') {
     return res.status(403).json({ ok: false, message: 'Active reseller access is required.' })
   }
@@ -257,6 +257,7 @@ export const createResellerOrder = asyncHandler(async (req, res) => {
   try {
     totals = await calculateOrder({ productIds, currency, reseller: req.reseller })
   } catch (error) {
+    if (isDatabaseOutage(error)) return next(error)
     return res.status(400).json({
       ok: false,
       message: error instanceof Error ? error.message : 'Unable to calculate your order.',

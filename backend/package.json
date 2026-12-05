@@ -12,7 +12,8 @@
     "dev": "node --import ./src/config/register.mjs --disable-warning=ExperimentalWarning --watch src/server.js",
     "start": "node --import ./src/config/register.mjs --disable-warning=ExperimentalWarning src/server.js",
     "graph": "node scripts/import-graph.mjs ../frontend",
-    "seed:payment-settings": "node scripts/seed-payment-settings.mjs"
+    "seed:payment-settings": "node scripts/seed-payment-settings.mjs",
+    "check:cloudinary": "node scripts/check-cloudinary.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",

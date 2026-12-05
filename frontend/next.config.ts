@@ -1,4 +1,3 @@
-import { withPayload } from '@payloadcms/next/withPayload'
 import type { NextConfig } from 'next'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -18,20 +17,24 @@ const makePublicPreviewOrigin = (() => {
   }
 })()
 
-const nextConfig: NextConfig = {
-  webpack: (webpackConfig) => {
-    webpackConfig.resolve.extensionAlias = {
-      '.cjs': ['.cts', '.cjs'],
-      '.js': ['.ts', '.tsx', '.js', '.jsx'],
-      '.mjs': ['.mts', '.mjs'],
-    }
+// Absolute base for canonical / social-preview URLs. Outside Figma's hosting the
+// deployment target supplies it: Vercel exposes its domains at build time.
+const makeSiteUrl = (() => {
+  if (process.env.FIGMA_PUBLIC_URL) return process.env.FIGMA_PUBLIC_URL
+  for (const host of [
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_URL,
+  ]) {
+    if (host) return `https://${host}`
+  }
+  return 'http://localhost:3000'
+})()
 
-    return webpackConfig
-  },
+const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(dirname),
   },
-  output: 'standalone',
   // Every storefront API call is served by the Express backend in `backend/`.
   // Proxying keeps requests same-origin, so the reseller session cookie and
   // payment uploads keep working without any CORS setup.
@@ -84,7 +87,7 @@ const nextConfig: NextConfig = {
     },
   },
   env: {
-    NEXT_PUBLIC_SITE_URL: process.env.FIGMA_PUBLIC_URL || 'http://localhost:3000',
+    NEXT_PUBLIC_SITE_URL: makeSiteUrl,
     // NOTE: Do not add FIGMA_OAUTH_CLIENT_SECRET, FIGMA_CONTENT_API_ACCESS_KEY,
     // or any other credential here. Values placed in `env` are inlined into
     // the JavaScript bundle by Next.js at build time and become readable by
@@ -100,4 +103,4 @@ const nextConfig: NextConfig = {
   },
 }
 
-export default withPayload(nextConfig, { devBundleServerPackages: false })
+export default nextConfig

@@ -34,6 +34,14 @@ cd backend
 npm run seed:payment-settings
 ```
 
+Payment screenshots that customers upload are stored on Cloudinary. Put the three Cloudinary
+keys on the empty `CLOUDINARY_*` lines in `backend/.env`, then confirm them with:
+
+```bash
+cd backend
+npm run check:cloudinary
+```
+
 ## Run everything (one command, one terminal)
 
 ```bash
@@ -54,6 +62,24 @@ npm run dev:frontend    # terminal 2
 
 > `ECONNREFUSED localhost:5000` in the frontend terminal only means the backend is not
 > running — start it and the error goes away.
+>
+> If the backend ever prints `Cannot reach MongoDB`, no restart is needed: the API stays up,
+> reconnects by itself, and answers `503 The database is temporarily unreachable` meanwhile.
+> If it keeps happening, the line right below it says what to check (internet connection and
+> DNS, or Atlas → Network Access).
+
+## Deploying
+
+- **Storefront → Vercel.** Import the repository with *Root Directory* set to `frontend`.
+  Dependencies are installed with npm from `frontend/package-lock.json` — do not add a
+  `pnpm-lock.yaml` or `yarn.lock` there, or Vercel switches package manager and the build fails.
+  In *Project → Settings → Environment Variables* set `BACKEND_URL=<hosted backend URL>`
+  **before deploying**: the `/api/*` proxy target is fixed at build time.
+- **Backend → any Node host** (Render, Railway, Fly.io, …) with the keys from `backend/README.md`,
+  and its `SITE_URL` pointing at the storefront.
+
+Until the backend is hosted, the deployed storefront renders fine but every form and action
+that calls `/api/*` fails.
 
 ## Where the data lives
 
