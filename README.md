@@ -75,6 +75,10 @@ npm run dev:frontend    # terminal 2
   `pnpm-lock.yaml` or `yarn.lock` there, or Vercel switches package manager and the build fails.
   In *Project → Settings → Environment Variables* set `BACKEND_URL=<hosted backend URL>`
   **before deploying**: the `/api/*` proxy target is fixed at build time.
+- **Images are stored directly in git.** Figma's export routed them through Git LFS, which left
+  130-byte pointer files in the repository, so every PNG/JPG was broken on Vercel.
+  `frontend/.gitattributes` disables LFS for them — keep it. A quick check:
+  `git grep --cached -l "git-lfs.github.com/spec"` must print nothing.
 - **Backend → any Node host** (Render, Railway, Fly.io, …) with the keys from `backend/README.md`,
   and its `SITE_URL` pointing at the storefront.
 
