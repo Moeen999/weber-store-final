@@ -58,6 +58,21 @@ const nextConfig: NextConfig = {
     ]
     return proxied.map((source) => ({ source, destination: `${backend}${source}` }))
   },
+  // Basic browser protections, applied to every response. No framing policy on
+  // purpose, so the site can still be shown inside previews.
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+        ],
+      },
+    ]
+  },
   images: {
     loader: 'custom',
     loaderFile: './figma-image-loader.ts',

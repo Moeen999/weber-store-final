@@ -17,7 +17,7 @@ export function ResellerShell({
         </Link>
         <Link className="reseller-page-logo" href="/">
           <Image
-            src="/assets/weber-logo-original.png"
+            src="/assets/weber-logo-original.webp"
             alt="Weber Store"
             width={180}
             height={48}
