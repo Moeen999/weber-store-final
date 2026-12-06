@@ -55,7 +55,7 @@ const structuredData = [
     name: 'Weber Store',
     alternateName: 'WEBER',
     url: 'https://weber-store.vercel.app/',
-    logo: 'https://weber-store.vercel.app/assets/weber-logo-original.png',
+    logo: `${process.env.NEXT_PUBLIC_SITE_URL}/assets/weber-logo-original.png`,
     foundingDate: '2021',
     email: 'weberzstore@gmail.com',
     sameAs: ['https://www.instagram.com/weberzstore/'],

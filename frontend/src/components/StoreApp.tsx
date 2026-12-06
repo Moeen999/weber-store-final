@@ -2,6 +2,7 @@
 
 import { FormEvent, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
+import dynamic from 'next/dynamic'
 
 export type Page =
   | 'home'
@@ -60,12 +61,77 @@ import {
   isActiveReseller,
   RESELLER_BULK_MIN_QUANTITY,
 } from '@/lib/reseller-pricing'
-import OurStoryPage from '@/components/OurStoryPage'
-import DevelopmentPage from '@/components/DevelopmentPage'
-import CustomerReviewsPage from '@/components/CustomerReviewsPage'
-import PrivacyPolicyPage from '@/components/PrivacyPolicyPage'
 import ReviewPreview from '@/components/ReviewPreview'
-import { CheckoutFlow, PaymentFlow, PaymentSuccessFlow } from '@/components/PaymentFlow'
+
+// Pages other than the storefront itself live in their own files, so the first
+// screen neither downloads nor parses them. They still render on the server.
+const loadPaymentFlow = () => import('@/components/PaymentFlow')
+const loadDevelopmentPage = () => import('@/components/DevelopmentPage')
+const loadOurStoryPage = () => import('@/components/OurStoryPage')
+const loadCustomerReviewsPage = () => import('@/components/CustomerReviewsPage')
+const loadPrivacyPolicyPage = () => import('@/components/PrivacyPolicyPage')
+
+const CheckoutFlow = dynamic(() => loadPaymentFlow().then((module) => module.CheckoutFlow))
+const PaymentFlow = dynamic(() => loadPaymentFlow().then((module) => module.PaymentFlow))
+const PaymentSuccessFlow = dynamic(() =>
+  loadPaymentFlow().then((module) => module.PaymentSuccessFlow),
+)
+const DevelopmentPage = dynamic(() => loadDevelopmentPage())
+const OurStoryPage = dynamic(() => loadOurStoryPage())
+const CustomerReviewsPage = dynamic(() => loadCustomerReviewsPage())
+const PrivacyPolicyPage = dynamic(() => loadPrivacyPolicyPage())
+
+/** The file each of those pages is kept in. */
+const pageChunk: Partial<Record<Page, () => Promise<unknown>>> = {
+  checkout: loadPaymentFlow,
+  payment: loadPaymentFlow,
+  paymentSuccess: loadPaymentFlow,
+  development: loadDevelopmentPage,
+  story: loadOurStoryPage,
+  reviews: loadCustomerReviewsPage,
+  privacy: loadPrivacyPolicyPage,
+}
+
+const warmedPages = new Set<Page>()
+function warmPage(page: Page) {
+  if (warmedPages.has(page)) return
+  warmedPages.add(page)
+  void pageChunk[page]?.()?.catch(() => {})
+}
+
+/**
+ * The page the visitor arrived on asks for its file during the very first render,
+ * i.e. before hydration reaches it. Every other page is fetched as soon as the
+ * visitor shows intent (hover, scroll, key, touch), which keeps navigation
+ * instant without adding anything to the first screen's work.
+ */
+function useWarmPageChunks(initialPage: Page) {
+  warmPage(initialPage)
+  useEffect(() => {
+    let done = false
+    const onPointerOver = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest('a, button, [role="button"]')) warm()
+    }
+    const listeners: [string, EventListener][] = [
+      ['pointerover', onPointerOver as EventListener],
+      ['scroll', warm],
+      ['touchstart', warm],
+      ['keydown', warm],
+    ]
+    function warm() {
+      if (done) return
+      done = true
+      for (const load of [loadPaymentFlow, loadDevelopmentPage, loadOurStoryPage, loadCustomerReviewsPage, loadPrivacyPolicyPage]) {
+        void load().catch(() => {})
+      }
+      for (const [type, listener] of listeners) window.removeEventListener(type, listener)
+    }
+    for (const [type, listener] of listeners) window.addEventListener(type, listener, { passive: true })
+    return () => {
+      for (const [type, listener] of listeners) window.removeEventListener(type, listener)
+    }
+  }, [])
+}
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
     menu: (
@@ -185,11 +251,11 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
 function Logo({ onClick, inverted = false }: { onClick?: () => void; inverted?: boolean }) {
   const image = (
     <Image
-      src={inverted ? '/assets/weber-logo-white.png' : '/assets/weber-logo-original.png'}
+      src={inverted ? '/assets/weber-logo-white.webp' : '/assets/weber-logo-original.webp'}
       alt="WEBER"
       width={210}
       height={inverted ? 30 : 40}
-      priority
+      priority={!inverted}
       unoptimized
     />
   )
@@ -1046,24 +1112,24 @@ function DigitalEcosystem() {
       <div className="ecosystem-core">
         <Image
           className="ecosystem-symbol"
-          src="/assets/weber-symbol.png"
+          src="/assets/weber-symbol.webp"
           alt=""
           width={298}
           height={205}
           unoptimized
         />
       </div>
-      <span className="ecosystem-product ecosystem-capcut" aria-label="CapCut">
+      <span className="ecosystem-product ecosystem-capcut" role="img" aria-label="CapCut">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 4.5h18v3H3v-3Zm0 12h18v3H3v-3Zm1-9h4.8L21 14.8v1.7h-4.8L4 9.2V7.5Zm12.2 0H21v1.7L8.8 16.5H4v-1.7l12.2-7.3Z" />
         </svg>
       </span>
-      <span className="ecosystem-product ecosystem-linkedin" aria-label="LinkedIn">
+      <span className="ecosystem-product ecosystem-linkedin" role="img" aria-label="LinkedIn">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM6.82 20.45H3.86V9h2.96v11.45ZM20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28Z" />
         </svg>
       </span>
-      <span className="ecosystem-product ecosystem-adobe" aria-label="Adobe">
+      <span className="ecosystem-product ecosystem-adobe" role="img" aria-label="Adobe">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 3h7L3 21V3Zm11 0h7v18L14 3Zm-2.1 8L16 21h-4.1l-1.5-4H7.8l1.5-4h1.8l.8-2Z" />
         </svg>
@@ -1156,7 +1222,7 @@ function Home({
             <span className="benefit-number">0{i + 1}</span>
             <Icon name={icon} />
             <div>
-              <h3>{title}</h3>
+              <h2>{title}</h2>
               <p>{copy}</p>
             </div>
           </article>
@@ -3201,6 +3267,7 @@ export default function StoreApp({
   initialCatalogueGroup?: string
   productDetails: Record<number, ProductDetails>
 }) {
+  useWarmPageChunks(initialPage)
   const [page, setPage] = useState<Page>(initialPage)
   const [currency, setCurrency] = useState<Currency>('USD')
   const [cart, setCart] = useState<number[]>([])
@@ -3456,6 +3523,7 @@ export default function StoreApp({
       />
       <div
         key={`${page}-${initialCatalogueGroup ?? ''}`}
+        role="main"
         className={`page-transition ${page === 'about' ? 'page-transition-about-edit' : ''}`}
       >
         {page !== 'home' && (
@@ -3471,7 +3539,7 @@ export default function StoreApp({
         href={floatingWhatsAppUrl}
         target="_blank"
         rel="noreferrer"
-        aria-label="Chat on WhatsApp"
+        aria-label="Chat with us on WhatsApp"
       >
         <Icon name="whatsapp" size={22} />
         <span>Chat with us</span>

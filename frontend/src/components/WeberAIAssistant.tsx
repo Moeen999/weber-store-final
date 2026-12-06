@@ -496,7 +496,7 @@ export default function WeberAIAssistant() {
         >
           <span className="absolute inset-0 -z-10 animate-ping rounded-full bg-[#202124]/20 [animation-duration:2.8s]" />
           <Image
-            src="/weber-ai-robot.png"
+            src="/weber-ai-robot.webp"
             alt=""
             width={239}
             height={326}

@@ -455,7 +455,7 @@ export default function OurStoryPage({
         >
           <Image
             className="story-weber-mark"
-            src="/assets/weber-symbol.png"
+            src="/assets/weber-symbol.webp"
             alt="Weber symbol"
             width={298}
             height={205}

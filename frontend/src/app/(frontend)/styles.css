@@ -668,7 +668,7 @@ button {
   font-size: 9px;
   letter-spacing: 0.1em;
 }
-.benefit-strip h3 {
+.benefit-strip h2 {
   margin-bottom: 8px;
   font-family: Manrope, sans-serif;
   font-size: 14px;
@@ -9430,15 +9430,27 @@ footer::before {
 }
 .customer-review-skeleton,
 .review-preview-skeleton {
+  position: relative;
+  overflow: hidden;
   min-height: 320px;
   border-radius: 14px;
-  background: linear-gradient(100deg, #eceef0 20%, #f8f9fa 38%, #eceef0 56%);
-  background-size: 200% 100%;
+  background: #eceef0;
+}
+/* The highlight is swept across with `transform`, which the browser animates off the
+   main thread — unlike a moving background, which repaints on every frame. */
+.customer-review-skeleton::after,
+.review-preview-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, #f8f9fa 38%, transparent 56%);
+  transform: translateX(-100%);
   animation: reviewSkeleton 1.5s linear infinite;
+  pointer-events: none;
 }
 @keyframes reviewSkeleton {
   to {
-    background-position-x: -200%;
+    transform: translateX(100%);
   }
 }
 .reviews-list-state {
