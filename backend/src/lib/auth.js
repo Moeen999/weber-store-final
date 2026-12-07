@@ -69,6 +69,50 @@ export function clearSessionCookie(res) {
   res.setHeader('Set-Cookie', `${SESSION_COOKIE}=; ${cookieOptions()}; Max-Age=0`)
 }
 
+/* ---------- admin portal session (its own cookie, signed the same way) ---------- */
+
+export const ADMIN_COOKIE = 'admin-session'
+
+/**
+ * Session token for the admin portal. It carries `scope: 'admin'`, so a reseller
+ * session can never open the admin endpoints — or the other way round.
+ */
+export function signAdminSession(admin, remember) {
+  const maxAge = remember ? 30 * DAY : 12 * 60 * 60
+  const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
+  const iat = Math.floor(Date.now() / 1000)
+  const header = encode({ alg: 'HS256', typ: 'JWT' })
+  const payload = encode({ scope: 'admin', sub: String(admin._id), email: admin.email, iat, exp: iat + maxAge })
+  const signature = crypto
+    .createHmac('sha256', env.jwtSecret)
+    .update(`${header}.${payload}`)
+    .digest('base64url')
+  return { token: `${header}.${payload}.${signature}`, maxAge }
+}
+
+export function readAdminToken(req) {
+  const match = (req.headers.cookie ?? '').match(/(?:^|;\s*)admin-session=([^;]*)/)
+  return match ? decodeURIComponent(match[1]) : null
+}
+
+const adminCookieOptions = { path: '/', httpOnly: true, sameSite: env.adminCookieSameSite }
+
+/** `secure` follows the request (`req.secure`); a "none" cookie only exists over HTTPS. */
+export function setAdminCookie(res, token, maxAge, secure = false) {
+  res.cookie(ADMIN_COOKIE, token, {
+    ...adminCookieOptions,
+    secure: env.adminCookieSameSite === 'none' || secure,
+    maxAge: maxAge * 1000,
+  })
+}
+
+export function clearAdminCookie(res, secure = false) {
+  res.clearCookie(ADMIN_COOKIE, {
+    ...adminCookieOptions,
+    secure: env.adminCookieSameSite === 'none' || secure,
+  })
+}
+
 /* ---------- misc ---------- */
 
 export const randomToken = (bytes = 32) => crypto.randomBytes(bytes).toString('hex')

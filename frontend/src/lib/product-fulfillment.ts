@@ -1,17 +1,17 @@
-import { productDetailsById, type ProductDetails } from '@/data/product-details'
+import { productDetailsById, detailsAreLive, type ProductDetails } from '@/data/product-details'
 
 /**
- * Product details shown on the storefront. Served straight from the catalogue
- * data so the storefront runs and deploys without a CMS connection — edit
- * `src/data/product-details.ts` to change features / activation notes.
+ * Product details shown on the storefront ("What you get", activation, notes).
+ *
+ * They come from the catalogue data — the live one when the admin portal manages
+ * it, otherwise `src/data/product-details.ts`. The file is filtered to the
+ * products whose sections are published (ids 161 and up); the live catalogue
+ * arrives already filtered.
  */
-const storefrontProductDetails = Object.fromEntries(
-  Object.entries(productDetailsById).filter(([productId]) => {
-    const id = Number(productId)
-    return id >= 161 && id <= 180
-  }),
-) as Record<number, ProductDetails>
-
 export async function getPublishedProductDetails() {
-  return storefrontProductDetails
+  return detailsAreLive()
+    ? productDetailsById
+    : (Object.fromEntries(
+        Object.entries(productDetailsById).filter(([productId]) => Number(productId) >= 161),
+      ) as Record<number, ProductDetails>)
 }

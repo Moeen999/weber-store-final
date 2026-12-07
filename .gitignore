@@ -1,4 +1,7 @@
 .env
 .env.*
+# …but the templates (no secrets) belong in the repository
+!.env.example
 node_modules/
 backend/uploads/
+admin/dist/

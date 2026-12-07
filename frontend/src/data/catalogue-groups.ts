@@ -104,75 +104,98 @@ const applicationIdentity = (product: Product) => {
   return normalizeApplication(product.brand ?? product.name)
 }
 
-const productsByApplication = new Map<string, Product[]>()
-for (const product of catalogueProducts) {
-  const identity = applicationIdentity(product)
-  const current = productsByApplication.get(identity) ?? []
-  current.push(product)
-  productsByApplication.set(identity, current)
+/* Every structure below is filled in by `rebuildGroups()`: once here for the
+   built-in catalogue, and again whenever `applyCatalogueGroups()` runs. */
+
+export const catalogueApplicationGroups: CatalogueApplicationGroup[] = []
+export const catalogueListings: CatalogueListing[] = []
+const groupedProductIds = new Set<number>()
+const applicationByFirstProductId = new Map<number, CatalogueApplicationGroup>()
+
+function rebuildGroups() {
+  const productsByApplication = new Map<string, Product[]>()
+  for (const product of catalogueProducts) {
+    const identity = applicationIdentity(product)
+    const current = productsByApplication.get(identity) ?? []
+    current.push(product)
+    productsByApplication.set(identity, current)
+  }
+
+  catalogueApplicationGroups.splice(
+    0,
+    catalogueApplicationGroups.length,
+    ...Array.from(productsByApplication)
+      .filter(([, products]) => products.length > 1)
+      .map(([id, products]) => {
+        const firstProduct = products[0]
+        const representativeProduct =
+          id === 'microsoftkeys'
+            ? { ...firstProduct, id: -161, name: 'Microsoft Keys' }
+            : firstProduct
+        const details = applicationDetails[id] ?? {
+          name: representativeProduct.brand ?? representativeProduct.name,
+          heading: `${representativeProduct.brand ?? representativeProduct.name} Plans`,
+          description: `Explore all available ${representativeProduct.brand ?? representativeProduct.name} plans at Weber Store.`,
+          slug: toSlug(representativeProduct.brand ?? representativeProduct.name),
+        }
+        const categories = [...new Set(products.map((product) => product.category))]
+
+        return {
+          id,
+          ...details,
+          category: representativeProduct.category,
+          categories,
+          products,
+          representativeProduct,
+          startingPrice: Math.min(...products.map((product) => product.price)),
+          rating: Math.max(...products.map((product) => product.rating ?? 0)),
+          sortId: Math.min(...products.map((product) => product.id)),
+          searchText: [
+            details.name,
+            representativeProduct.brand,
+            ...products.flatMap((product) => [
+              product.name,
+              product.duration,
+              product.category,
+              product.badge,
+            ]),
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase(),
+          itemLabel: details.itemLabel ?? 'Plans',
+          ...(details.cardDescription ? { cardDescription: details.cardDescription } : {}),
+        }
+      }),
+  )
+  catalogueApplicationGroups.sort((a, b) => a.sortId - b.sortId)
+
+  groupedProductIds.clear()
+  for (const application of catalogueApplicationGroups) {
+    for (const product of application.products) groupedProductIds.add(product.id)
+  }
+  applicationByFirstProductId.clear()
+  for (const application of catalogueApplicationGroups) {
+    applicationByFirstProductId.set(application.sortId, application)
+  }
+
+  catalogueListings.splice(
+    0,
+    catalogueListings.length,
+    ...catalogueProducts.flatMap<CatalogueListing>((product): CatalogueListing[] => {
+      if (!groupedProductIds.has(product.id)) return [{ type: 'product', product }]
+      const application = applicationByFirstProductId.get(product.id)
+      return application ? [{ type: 'application', application }] : []
+    }),
+  )
 }
 
-export const catalogueApplicationGroups: CatalogueApplicationGroup[] = Array.from(
-  productsByApplication,
-)
-  .filter(([, products]) => products.length > 1)
-  .map(([id, products]) => {
-    const firstProduct = products[0]
-    const representativeProduct =
-      id === 'microsoftkeys' ? { ...firstProduct, id: -161, name: 'Microsoft Keys' } : firstProduct
-    const details = applicationDetails[id] ?? {
-      name: representativeProduct.brand ?? representativeProduct.name,
-      heading: `${representativeProduct.brand ?? representativeProduct.name} Plans`,
-      description: `Explore all available ${representativeProduct.brand ?? representativeProduct.name} plans at Weber Store.`,
-      slug: toSlug(representativeProduct.brand ?? representativeProduct.name),
-    }
-    const categories = [...new Set(products.map((product) => product.category))]
+/** Re-derives the application groups (and the catalogue listing) from the live catalogue. */
+export function applyCatalogueGroups() {
+  rebuildGroups()
+}
 
-    return {
-      id,
-      ...details,
-      category: representativeProduct.category,
-      categories,
-      products,
-      representativeProduct,
-      startingPrice: Math.min(...products.map((product) => product.price)),
-      rating: Math.max(...products.map((product) => product.rating ?? 0)),
-      sortId: Math.min(...products.map((product) => product.id)),
-      searchText: [
-        details.name,
-        representativeProduct.brand,
-        ...products.flatMap((product) => [
-          product.name,
-          product.duration,
-          product.category,
-          product.badge,
-        ]),
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase(),
-      itemLabel: details.itemLabel ?? 'Plans',
-      ...(details.cardDescription ? { cardDescription: details.cardDescription } : {}),
-    }
-  })
-  .sort((a, b) => a.sortId - b.sortId)
-
-const groupedProductIds = new Set(
-  catalogueApplicationGroups.flatMap((application) =>
-    application.products.map((product) => product.id),
-  ),
-)
-const applicationByFirstProductId = new Map(
-  catalogueApplicationGroups.map((application) => [application.sortId, application]),
-)
-
-export const catalogueListings: CatalogueListing[] = catalogueProducts.flatMap<CatalogueListing>(
-  (product): CatalogueListing[] => {
-    if (!groupedProductIds.has(product.id)) return [{ type: 'product', product }]
-    const application = applicationByFirstProductId.get(product.id)
-    return application ? [{ type: 'application', application }] : []
-  },
-)
+rebuildGroups()
 
 export function getCatalogueApplication(slug: string) {
   return catalogueApplicationGroups.find((application) => application.slug === slug)

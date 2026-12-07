@@ -1,12 +1,48 @@
+import nodemailer from 'nodemailer'
 import { env, emailConfigured } from '../config/env.js'
 
 /**
- * Send an email through the Resend REST API (no SDK dependency).
- * Degrades gracefully: when Resend is not configured, it logs and skips.
+ * Sends email over SMTP (Gmail with an app password, or any other SMTP account).
+ * Degrades gracefully: when SMTP is not configured, it logs and skips.
  * Resolves to `{ sent, id?, reason? }` — it never throws.
  */
-export async function sendEmail({ to, subject, html, text, replyTo, attachments }) {  if (!emailConfigured()) {
-    console.warn('[email] Resend is not configured — skipping:', subject)
+
+let transporter = null
+
+function getTransporter() {
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      host: env.smtp.host,
+      port: env.smtp.port,
+      // 465 = implicit TLS; 587 = STARTTLS, which `requireTLS` upgrades to.
+      secure: env.smtp.secure,
+      requireTLS: !env.smtp.secure,
+      auth: { user: env.smtp.user, pass: env.smtp.pass },
+      pool: true,
+      maxConnections: 3,
+      maxMessages: 20,
+      connectionTimeout: 15_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 30_000,
+    })
+  }
+  return transporter
+}
+
+/** Checks the SMTP login once at startup. Never throws. */
+export async function verifyEmailTransport() {
+  try {
+    await getTransporter().verify()
+    return true
+  } catch (err) {
+    console.error(`[email] SMTP login failed — check SMTP_HOST/USER/PASS: ${err?.message ?? err}`)
+    return false
+  }
+}
+
+export async function sendEmail({ to, subject, html, text, replyTo, attachments }) {
+  if (!emailConfigured()) {
+    console.warn('[email] SMTP is not configured — skipping:', subject)
     return { sent: false, reason: 'not_configured' }
   }
   if (!to) {
@@ -14,33 +50,32 @@ export async function sendEmail({ to, subject, html, text, replyTo, attachments 
     return { sent: false, reason: 'no_recipient' }
   }
   try {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.resendApiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: env.resendFrom,
-        to: Array.isArray(to) ? to : [to],
-        subject,
-        ...(text ? { text } : {}),
-        ...(html ? { html } : {}),
-        ...(replyTo || env.resendReplyTo
-          ? { reply_to: replyTo || env.resendReplyTo }
-          : {}),
-        ...(attachments?.length ? { attachments } : {}),
-      }),
+    const info = await getTransporter().sendMail({
+      from: env.mailFrom,
+      to: Array.isArray(to) ? to.join(', ') : to,
+      subject,
+      ...(text ? { text } : {}),
+      ...(html ? { html } : {}),
+      ...(replyTo || env.mailReplyTo ? { replyTo: replyTo || env.mailReplyTo } : {}),
+      ...(attachments?.length
+        ? {
+            attachments: attachments.map(({ filename, content, contentType }) => ({
+              filename,
+              content:
+                typeof content === 'string'
+                  ? /^[A-Za-z0-9+/=\r\n]+$/.test(content)
+                    ? Buffer.from(content, 'base64')
+                    : content
+                  : content,
+              ...(contentType ? { contentType } : {}),
+            })),
+          }
+        : {}),
     })
-    const data = await res.json().catch(() => ({}))
-    if (!res.ok) {
-      console.error('[email] Resend failed:', res.status, JSON.stringify(data))
-      return { sent: false, reason: 'api_error', code: data.name ?? 'delivery_failed' }
-    }
     console.log('[email] sent:', subject)
-    return { sent: true, id: data.id }
+    return { sent: true, id: info.messageId }
   } catch (err) {
-    console.error('[email] error:', err?.message ?? err)
-    return { sent: false, reason: 'network_error', code: 'delivery_failed' }
+    console.error('[email] SMTP failed:', err?.message ?? err)
+    return { sent: false, reason: 'smtp_error', code: err?.code ?? 'delivery_failed' }
   }
 }

@@ -107,18 +107,58 @@ async function cloudinaryRequest(endpoint, { params, file }) {
   return data
 }
 
-async function uploadToCloudinary({ buffer, mimetype, filename }) {
+async function uploadToCloudinary({ buffer, mimetype, filename, folder = PROOF_FOLDER }) {
   // The random prefix keeps the public link of a proof unguessable.
   const name = filename.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9-]/g, '-').slice(-60)
   const publicId = `${crypto.randomBytes(6).toString('hex')}-${Date.now().toString(36)}-${name}`
   const data = await cloudinaryRequest('upload', {
-    params: { folder: PROOF_FOLDER, public_id: publicId },
+    params: { folder, public_id: publicId },
     file: { buffer, mimetype, name: filename },
   })
   if (typeof data.secure_url !== 'string') {
-    throw new Error('Cloudinary returned no URL for the uploaded proof')
+    throw new Error('Cloudinary returned no URL for the uploaded image')
   }
   return { provider: 'cloudinary', path: data.secure_url, publicId: data.public_id }
+}
+
+const PRODUCT_FOLDER = 'weber-store/products'
+const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+
+/** Thrown when an admin image (product / application picture) cannot be stored. */
+export class ImageUploadError extends Error {
+  constructor(message, status = 502) {
+    super(message)
+    this.name = 'ImageUploadError'
+    this.status = status
+  }
+}
+
+/** Uploads a product or application image to Cloudinary and returns its public URL. */
+export async function uploadImage({ buffer, mimetype, filename }) {
+  if (storageStatus().mode !== 'cloudinary') {
+    throw new ImageUploadError(
+      'Images are stored on Cloudinary, but its keys are not set on the server (CLOUDINARY_*).',
+      503,
+    )
+  }
+  if (!IMAGE_TYPES.has(mimetype)) {
+    throw new ImageUploadError('Images must be JPG, PNG or WebP.', 415)
+  }
+  try {
+    const { path: url, publicId } = await uploadToCloudinary({
+      buffer,
+      mimetype,
+      filename,
+      folder: PRODUCT_FOLDER,
+    })
+    return { url, publicId }
+  } catch (error) {
+    throw new ImageUploadError(
+      error.name === 'TimeoutError' || /unreachable|did not answer/i.test(error.message)
+        ? 'Cloudinary did not answer — please try again.'
+        : error.message,
+    )
+  }
 }
 
 /**
@@ -144,8 +184,13 @@ export async function storeProof({ buffer, mimetype, filename, orderReference })
   return { ...base, provider: 'local', path: filePath }
 }
 
+/** Removes a Cloudinary-hosted file (payment proof or product picture) by public id. Local files are left alone. */
+export async function deleteCloudinaryImage(publicId) {
+  if (!publicId || storageStatus().mode !== 'cloudinary') return
+  return cloudinaryRequest('destroy', { params: { public_id: publicId, invalidate: '1' } })
+}
+
 /** Removes a Cloudinary-stored proof. Local files are left alone. */
 export async function deleteProof(publicId) {
-  if (!publicId || storageStatus().mode !== 'cloudinary') return
-  await cloudinaryRequest('destroy', { params: { public_id: publicId, invalidate: '1' } })
+  return deleteCloudinaryImage(publicId)
 }
