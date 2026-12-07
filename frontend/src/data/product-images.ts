@@ -84,7 +84,34 @@ export const productImageAssets: ProductImageAssets = {
   },
 }
 
-const normalizeBrand = (brand: string) => brand.toLowerCase().replace(/[^a-z0-9]/g, '')
+export const normalizeBrand = (brand: string) =>
+  brand.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+const builtinByBrand = { ...productImageAssets.byBrand }
+const builtinByProductId = { ...productImageAssets.byProductId }
+
+/**
+ * Lays the pictures that came with the live catalogue (uploaded through the admin
+ * portal) over the built-in artwork — in place, so `getProductImage` picks them
+ * up. A brand without built-in artwork uses the first picture uploaded for it.
+ */
+export function applyProductImages(products: Product[] = []) {
+  for (const key of Object.keys(productImageAssets.byBrand)) {
+    if (!(key in builtinByBrand)) delete productImageAssets.byBrand[key]
+  }
+  for (const key of Object.keys(productImageAssets.byProductId)) {
+    if (!(key in builtinByProductId)) delete productImageAssets.byProductId[Number(key)]
+  }
+  Object.assign(productImageAssets.byBrand, builtinByBrand)
+  Object.assign(productImageAssets.byProductId, builtinByProductId)
+
+  for (const product of products) {
+    if (!product.image) continue
+    productImageAssets.byProductId[product.id] = product.image
+    const brand = normalizeBrand(product.brand ?? '')
+    if (brand && !builtinByBrand[brand]) productImageAssets.byBrand[brand] = product.image
+  }
+}
 
 export function getProductImage(product: Product) {
   const productImage = productImageAssets.byProductId[product.id]

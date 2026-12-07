@@ -101,8 +101,24 @@ export function sendPaymentSubmissionEmail({ order, submission, reseller, proof 
       `${table(rows)}${lineList(order.lines, order.currency)}<p style="font-size:13px;color:#9ca3af;margin:12px 0 0">The payment screenshot is attached to this email.</p>`,
     ),
     asText(subject, rows),
-    proof ? [{ filename: proof.filename, content: proof.buffer.toString('base64') }] : undefined,
+    proof
+      ? [{ filename: proof.filename, content: proof.buffer, contentType: proof.mimetype }]
+      : undefined,
   )
+}
+
+/** Tells the admins that someone signed in to the admin portal. */
+export function notifyAdminLogin({ adminName, adminEmail, ip, userAgent }) {
+  const subject = `Admin sign-in — ${adminEmail}`
+  const rows = [
+    ['Admin', adminName || adminEmail],
+    ['Email', adminEmail],
+    ['Time', new Date().toISOString()],
+    ['IP address', ip || '—'],
+    ['Browser', userAgent || '—'],
+  ]
+  fire(toAdmin(subject, page(subject, table(rows)), asText(subject, rows)))
+  fire(sendTelegramMessage(telegram('🔐 Admin sign-in', rows.slice(0, 3))))
 }
 
 export function notifyPaymentSubmitted({ order, submission }) {

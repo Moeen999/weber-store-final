@@ -1,6 +1,12 @@
 import { env } from '../config/env.js'
 import { getPaymentSettings } from '../models/PaymentSettings.js'
-import { allProducts, catalogueApplicationGroups, getProductDetails, pricing } from '../shared/index.js'
+import {
+  builtinCatalogueProducts,
+  catalogueApplicationGroups,
+  getProductDetails,
+  pricing,
+} from '../shared/index.js'
+import { getCatalogue } from './catalogue.js'
 
 const {
   RESELLER_DISCOUNT_MIN_QUANTITY,
@@ -81,22 +87,38 @@ async function livePageDocuments(origin) {
   return documents
 }
 
-const productPath = (product) => {
-  const group = catalogueApplicationGroups.find((entry) =>
-    entry.products.some((candidate) => candidate.id === product.id),
-  )
-  return group ? `/catalogue/${group.slug}` : '/catalogue'
+const toSlug = (value) =>
+  String(value)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+
+/** Same grouping as the storefront: the products of one brand share an application page. */
+const applicationId = (product) =>
+  product.brand === 'Adobe'
+    ? product.name.startsWith('Adobe Creative Cloud')
+      ? 'adobe'
+      : `adobe-${product.id}`
+    : String(product.brand ?? product.name)
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')
+
+const productPath = (product, products) => {
+  const id = applicationId(product)
+  if (products.filter((entry) => applicationId(entry) === id).length < 2) return '/catalogue'
+  const group = catalogueApplicationGroups.find((entry) => entry.id === id)
+  return `/catalogue/${group?.slug ?? toSlug(product.brand ?? product.name)}`
 }
 
 const list = (label, values) =>
   values?.length ? `${label}: ${values.join(' | ')}.` : ''
 
-const productDocument = (product) => {
-  const details = getProductDetails(product.id)
+const productDocument = (product, catalogue) => {
+  const details = catalogue.details[product.id] ?? getProductDetails(product.id)
   return {
     id: `product:${product.id}`,
     title: product.name,
-    path: productPath(product),
+    path: productPath(product, catalogue.products),
     content: [
       `Verified catalogue product. Product ID ${product.id}. Exact name: ${product.name}.`,
       `Brand: ${product.brand ?? 'Not specified'}. Category: ${product.category}.`,
@@ -111,7 +133,7 @@ const productDocument = (product) => {
       list('Customer activation method', details?.activationMethod),
       list('Activation requirements', details?.activationRequirements),
       list('Important customer-safe notes', details?.importantNotes),
-      `Relevant catalogue link: ${productPath(product)}.`,
+      `Relevant catalogue link: ${productPath(product, catalogue.products)}.`,
     ]
       .filter(Boolean)
       .join(' '),
@@ -190,9 +212,10 @@ const CORE_POLICIES = new Set(['ordering-and-payment', 'reseller-program', 'navi
  * catalogue products and live storefront pages, ranked by query-term overlap.
  */
 export async function retrieveWeberKnowledge({ query, origin }) {
-  const [pages, settings] = await Promise.all([
+  const [pages, settings, catalogue] = await Promise.all([
     livePageDocuments(origin).catch(() => []),
     getPaymentSettings().catch(() => null),
+    getCatalogue().catch(() => ({ products: [...builtinCatalogueProducts], details: {} })),
   ])
   const enabledMethods = []
   if (settings?.bank?.enabled) enabledMethods.push('Bank Transfer')
@@ -201,7 +224,11 @@ export async function retrieveWeberKnowledge({ query, origin }) {
   if (settings?.easypaisa?.enabled) enabledMethods.push('Easypaisa')
 
   const policies = policyDocuments(enabledMethods)
-  const documents = [...policies, ...allProducts.map(productDocument), ...pages]
+  const documents = [
+    ...policies,
+    ...catalogue.products.map((product) => productDocument(product, catalogue)),
+    ...pages,
+  ]
   const queryTokens = [...new Set(tokens(query))].filter((token) => !STOP_WORDS.has(token))
 
   const scoreOf = (doc) => {

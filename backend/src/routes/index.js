@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { dbState, requireDB } from '../middleware/error.js'
-import { requireAdmin } from '../middleware/auth.js'
+import { adminWriteAllowed, requireAdmin } from '../middleware/auth.js'
 import { createOrder, trackOrder } from '../controllers/orderController.js'
 import {
   bulkRequest,
@@ -18,6 +18,15 @@ import { getOptions, submitPayment } from '../controllers/paymentController.js'
 import { createReview, listReviews } from '../controllers/reviewController.js'
 import { chat } from '../controllers/aiSupportController.js'
 import { botCatalogue } from '../controllers/botController.js'
+import { publicCatalogue } from '../controllers/catalogueController.js'
+import { adminLogin, adminLogout, adminMe } from '../controllers/adminAuthController.js'
+import {
+  createProduct,
+  deleteProduct,
+  listProducts,
+  updateProduct,
+  uploadProductImage,
+} from '../controllers/adminCatalogueController.js'
 import {
   getSettings,
   listAllReviews,
@@ -44,6 +53,8 @@ apiRouter.get('/health', (_req, res) =>
 )
 apiRouter.post('/ai-support', chat)
 apiRouter.get('/bot/catalogue', botCatalogue)
+// Answers with the built-in catalogue while the database is unreachable.
+apiRouter.get('/catalogue', publicCatalogue)
 
 /* ---------- storefront (needs MongoDB) ---------- */
 
@@ -70,10 +81,23 @@ apiRouter.route('/reseller/orders').get(listOrders).post(createResellerOrder)
 // reviews
 apiRouter.route('/reviews').get(listReviews).post(createReview)
 
-/* ---------- admin (header `x-admin-secret`) ---------- */
+/* ---------- admin (admin portal session, or header `x-admin-secret` for scripts) ---------- */
+
+// Only the portal itself may change anything; signing in needs the database but not a session.
+apiRouter.use('/admin', adminWriteAllowed)
+apiRouter.post('/admin/auth/login', adminLogin)
+apiRouter.post('/admin/auth/logout', adminLogout)
 
 apiRouter.use('/admin', requireAdmin)
+apiRouter.get('/admin/auth/me', adminMe)
 apiRouter.get('/admin/overview', overview)
+
+// inventory
+apiRouter.get('/admin/products', listProducts)
+apiRouter.post('/admin/products', uploadProductImage, createProduct)
+apiRouter.patch('/admin/products/:productId', uploadProductImage, updateProduct)
+apiRouter.delete('/admin/products/:productId', deleteProduct)
+
 apiRouter.get('/admin/orders', listAllOrders)
 apiRouter.patch('/admin/orders/:id', updateOrder)
 apiRouter.get('/admin/payment-submissions', listPaymentSubmissions)

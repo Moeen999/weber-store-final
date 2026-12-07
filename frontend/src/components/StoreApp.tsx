@@ -55,6 +55,7 @@ import {
 } from '@/data/catalogue-groups'
 import { getProductImage } from '@/data/product-images'
 import type { ProductDetails } from '@/data/product-details'
+import { applyLiveCatalogue, type CataloguePayload } from '@/lib/catalogue-live'
 import {
   buildResellerBulkWhatsAppUrl,
   calculateResellerLine,
@@ -404,18 +405,18 @@ function ProductCard({
   )
 }
 
-const linkedInCareerTopPickOptions = topPicks
-  .filter(({ product }) => product.id === 101 || product.id === 102)
-  .map(({ product }) => product)
+// Derived while rendering — the top picks come from the live catalogue.
+const linkedInCareerTopPickOptions = () =>
+  topPicks.filter(({ product }) => product.id === 101 || product.id === 102).map(({ product }) => product)
 
-const linkedInCareerTopPick: Product = {
-  ...linkedInCareerTopPickOptions[0],
+const linkedInCareerTopPick = (options: Product[]): Product => ({
+  ...options[0],
   name: 'LinkedIn Premium Career',
-  price: Math.min(...linkedInCareerTopPickOptions.map((product) => product.price)),
+  price: Math.min(...options.map((product) => product.price)),
   originalPrice: undefined,
   delivery: undefined,
   badge: '2 Options',
-}
+})
 
 function TopPickVariantCard({
   product,
@@ -1242,17 +1243,21 @@ function Home({
         <div className="product-grid">
           {topPicks
             .filter(({ product }) => product.id !== 102)
-            .map(({ product }) =>
-              product.id === 101 ? (
-                <TopPickVariantCard
-                  key="linkedin-premium-career"
-                  product={linkedInCareerTopPick}
-                  variants={linkedInCareerTopPickOptions}
-                  currency={currency}
-                  onAdd={add}
-                  onView={() => view(linkedInCareerTopPick, linkedInCareerTopPickOptions)}
-                />
-              ) : (
+            .map(({ product }) => {
+              if (product.id === 101) {
+                const options = linkedInCareerTopPickOptions()
+                return (
+                  <TopPickVariantCard
+                    key="linkedin-premium-career"
+                    product={linkedInCareerTopPick(options)}
+                    variants={options}
+                    currency={currency}
+                    onAdd={add}
+                    onView={() => view(linkedInCareerTopPick(options), options)}
+                  />
+                )
+              }
+              return (
                 <ProductCard
                   key={product.id}
                   product={product}
@@ -1260,8 +1265,8 @@ function Home({
                   onAdd={() => add(product.id)}
                   onView={() => view(product)}
                 />
-              ),
-            )}
+              )
+            })}
         </div>
         <div className="top-picks-explore">
           <button onClick={() => go('catalogue')}>
@@ -2517,6 +2522,8 @@ function Track() {
       payment_verified: 'Payment Verified',
       payment_rejected: 'Payment Rejected',
       additional_information_required: 'Additional Information Required',
+      completed: 'Completed',
+      cancelled: 'Cancelled',
     })[status] ?? status.replaceAll('_', ' ')
   return (
     <main className="inner-page page-shell narrow-page">
@@ -3262,11 +3269,15 @@ export default function StoreApp({
   initialPage = 'home',
   initialCatalogueGroup,
   productDetails,
+  catalogue = null,
 }: {
   initialPage?: Page
   initialCatalogueGroup?: string
   productDetails: Record<number, ProductDetails>
+  catalogue?: CataloguePayload | null
 }) {
+  // The server rendered with this catalogue; the client starts from the same one.
+  applyLiveCatalogue(catalogue)
   useWarmPageChunks(initialPage)
   const [page, setPage] = useState<Page>(initialPage)
   const [currency, setCurrency] = useState<Currency>('USD')

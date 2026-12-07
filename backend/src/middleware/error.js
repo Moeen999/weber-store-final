@@ -1,9 +1,10 @@
-/** Throws to return a specific status + message. */
+/** Throws to return a specific status + message. `errors` maps field names to messages for forms. */
 export class HttpError extends Error {
-  constructor(status, message, code) {
+  constructor(status, message, code, errors) {
     super(message)
     this.status = status
     this.code = code
+    this.errors = errors
   }
 }
 
@@ -29,9 +30,11 @@ export function notFound(_req, res) {
 // eslint-disable-next-line no-unused-vars
 export function errorHandler(err, _req, res, _next) {
   if (err instanceof HttpError) {
-    return res
-      .status(err.status)
-      .json({ error: err.message, ...(err.code ? { code: err.code } : {}) })
+    return res.status(err.status).json({
+      error: err.message,
+      ...(err.code ? { code: err.code } : {}),
+      ...(err.errors ? { errors: err.errors } : {}),
+    })
   }
   // The request hit the database exactly while Atlas became unreachable.
   if (isDatabaseOutage(err)) {

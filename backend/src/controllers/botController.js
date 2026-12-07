@@ -1,5 +1,5 @@
-import { allProducts } from '../shared/index.js'
 import { asyncHandler } from '../middleware/error.js'
+import { getCatalogue } from '../services/catalogue.js'
 
 const slugify = (value) =>
   String(value)
@@ -14,7 +14,7 @@ const slugify = (value) =>
  */
 export const botCatalogue = asyncHandler(async (_req, res) => {
   const groups = new Map()
-  for (const product of allProducts) {
+  for (const product of (await getCatalogue()).products) {
     if (!groups.has(product.category)) {
       groups.set(product.category, {
         id: slugify(product.category),

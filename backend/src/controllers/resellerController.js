@@ -23,7 +23,8 @@ import {
   notifyResellerLogin,
   sendPasswordResetEmail,
 } from '../services/alerts.js'
-import { allProducts, normalizeHttpUrl, pricing, validateRegistration } from '../shared/index.js'
+import { normalizeHttpUrl, pricing, validateRegistration } from '../shared/index.js'
+import { getActiveProducts } from '../services/catalogue.js'
 
 const { RESELLER_BULK_MIN_QUANTITY } = pricing
 
@@ -341,7 +342,7 @@ export const bulkRequest = asyncHandler(async (req, res) => {
     return res.status(403).json({ ok: false })
   }
   const body = req.body ?? {}
-  const product = allProducts.find((entry) => entry.id === body.productId)
+  const product = (await getActiveProducts()).find((entry) => entry.id === body.productId)
   if (
     !product ||
     !Number.isInteger(body.quantity) ||

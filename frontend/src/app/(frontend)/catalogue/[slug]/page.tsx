@@ -2,9 +2,10 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Storefront from '@/components/Storefront'
 import { catalogueApplicationGroups, getCatalogueApplication } from '@/data/catalogue-groups'
+import { loadCatalogue } from '@/lib/server-catalogue'
 
-export const dynamicParams = false
-
+// The built-in applications are pre-rendered at build time; a brand added through
+// the admin portal gets its page rendered on its first visit.
 export function generateStaticParams() {
   return catalogueApplicationGroups.map(({ slug }) => ({ slug }))
 }
@@ -30,6 +31,8 @@ export default async function CatalogueApplicationPage({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
+  // The application pages are derived from the products, so load those first.
+  await loadCatalogue()
   if (!getCatalogueApplication(slug)) notFound()
 
   return <Storefront initialPage="catalogue" initialCatalogueGroup={slug} />

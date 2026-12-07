@@ -77,6 +77,8 @@ const statusLabel = (status?: string) =>
     payment_verified: 'Payment Verified',
     payment_rejected: 'Payment Rejected',
     additional_information_required: 'Additional Information Required',
+    completed: 'Completed',
+    cancelled: 'Cancelled',
   })[status ?? ''] ??
   status?.replaceAll('_', ' ') ??
   ''

@@ -15,6 +15,8 @@ export type Product = {
   delivery?: string
   badge?: string
   stock?: string
+  /** Picture uploaded through the admin portal (Cloudinary). */
+  image?: string
 }
 
 export const products: Product[] = [
@@ -1186,44 +1188,39 @@ export const adobeIndividualProducts: Product[] = [
   },
 ]
 
-export const catalogueProducts: Product[] = [
+/**
+ * The catalogue as shipped in code. It is the storefront's fallback for whenever
+ * the API — and with it the database-backed catalogue — cannot be reached.
+ */
+export const builtinCatalogueProducts: Product[] = [
   ...existingCatalogueProducts,
   ...microsoftProducts,
   ...adobeIndividualProducts,
 ]
 
+/** The live catalogue. Starts as the built-in one; `applyCatalogue` replaces it in place. */
+export const catalogueProducts: Product[] = [...builtinCatalogueProducts]
+
 export const allProducts = [...products, ...catalogueProducts]
 export type BrandLogoName = 'linkedin' | 'adobe' | 'capcut' | 'cursor'
-export const topPicks: { product: Product; logo: BrandLogoName }[] = [
-  {
-    product: {
-      ...catalogueProducts.find((product) => product.id === 101)!,
-      name: 'LinkedIn Premium Career — Voucher',
-    },
-    logo: 'linkedin',
-  },
-  {
-    product: {
-      ...catalogueProducts.find((product) => product.id === 102)!,
-      name: 'LinkedIn Premium Career — Service via Login',
-    },
-    logo: 'linkedin',
-  },
-  {
-    product: catalogueProducts.find((product) => product.id === 116)!,
-    logo: 'adobe',
-  },
-  {
-    product: catalogueProducts.find((product) => product.id === 137)!,
-    logo: 'capcut',
-  },
-  {
-    product: catalogueProducts.find((product) => product.id === 130)!,
-    logo: 'cursor',
-  },
+// Products shown on the home page. `name` renames the product on that card only.
+const topPickSources: { id: number; name?: string; logo: BrandLogoName }[] = [
+  { id: 101, name: 'LinkedIn Premium Career — Voucher', logo: 'linkedin' },
+  { id: 102, name: 'LinkedIn Premium Career — Service via Login', logo: 'linkedin' },
+  { id: 116, logo: 'adobe' },
+  { id: 137, logo: 'capcut' },
+  { id: 130, logo: 'cursor' },
 ]
+const buildTopPicks = () =>
+  topPickSources.flatMap(({ id, name, logo }) => {
+    const product = catalogueProducts.find((entry) => entry.id === id)
+    return product ? [{ product: name ? { ...product, name } : product, logo }] : []
+  })
 
-export const categories = [
+export const topPicks: { product: Product; logo: BrandLogoName }[] = buildTopPicks()
+
+/** Filter chips above the catalogue, in display order. */
+const builtinCategories = [
   'All Products',
   'Career & Professional',
   'Privacy & Security',
@@ -1240,3 +1237,25 @@ export const categories = [
   'Admin Panels',
   'Automation',
 ]
+
+export const categories: string[] = [...builtinCategories]
+
+/**
+ * Makes `incoming` the live catalogue — in place, so every component that imports
+ * these arrays renders the new products without any code change. A product that
+ * is not in `incoming` is simply not shown any more.
+ * Always call `applyCatalogueGroups` right after it (see lib/catalogue-live.ts).
+ */
+export function applyCatalogue(incoming: Product[]) {
+  catalogueProducts.splice(0, catalogueProducts.length, ...incoming)
+  allProducts.splice(0, allProducts.length, ...products, ...catalogueProducts)
+  topPicks.splice(0, topPicks.length, ...buildTopPicks())
+  categories.splice(0, categories.length, ...builtinCategories)
+  const known = new Set(categories)
+  for (const { category } of incoming) {
+    if (!known.has(category)) {
+      known.add(category)
+      categories.push(category)
+    }
+  }
+}

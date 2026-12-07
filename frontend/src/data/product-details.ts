@@ -1507,3 +1507,26 @@ export const productDetailsById: Record<number, ProductDetails> = {
 export function getProductDetails(productId: number) {
   return productDetailsById[productId]
 }
+
+const builtinProductDetails: Record<number, ProductDetails> = { ...productDetailsById }
+let live = false
+
+/** True while the details come from the API (admin portal) rather than this file. */
+export const detailsAreLive = () => live
+
+/**
+ * Makes `incoming` the product details — in place, so `getProductDetails` and
+ * every reader of `productDetailsById` see them. `null` restores this file's.
+ */
+export function applyProductDetails(incoming: Record<number, ProductDetails> | null) {
+  for (const productId of Object.keys(productDetailsById)) {
+    delete productDetailsById[Number(productId)]
+  }
+  if (incoming) {
+    live = true
+    Object.assign(productDetailsById, incoming)
+  } else {
+    live = false
+    Object.assign(productDetailsById, builtinProductDetails)
+  }
+}

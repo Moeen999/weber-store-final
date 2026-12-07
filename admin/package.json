@@ -1,0 +1,25 @@
+{
+  "name": "weber-admin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Weber Store admin portal — inventory and orders (React + Vite)",
+  "scripts": {
+    "dev": "vite --port 3001 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build --base=/admin/",
+    "build:standalone": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 3001 --strictPort"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.1.4",
+    "typescript": "^6.0.3",
+    "vite": "^7.3.1"
+  }
+}

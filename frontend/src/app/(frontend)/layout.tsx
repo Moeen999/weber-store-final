@@ -15,6 +15,10 @@ const favicon = makeSiteSettings.icons?.icon ?? '/favicon.svg'
 const socialImage = makeSiteSettings.openGraph?.image
 const googleAnalyticsId = sanitizeHtmlAttribute(makeSiteSettings.analytics?.googleAnalyticsId)
 
+// Static pages pick up catalogue changes from the API at least this often;
+// the API also asks for an immediate refresh after every admin change (/api/revalidate).
+export const revalidate = 300
+
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
   title,

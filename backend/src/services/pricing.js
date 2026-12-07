@@ -1,5 +1,6 @@
-import { allProducts, pricing } from '../shared/index.js'
+import { pricing } from '../shared/index.js'
 import { ResellerBulkRequest } from '../models/ResellerBulkRequest.js'
+import { getCatalogue } from './catalogue.js'
 
 const { calculateResellerLine, isActiveReseller, RESELLER_BULK_MIN_QUANTITY, roundStoreMoney } =
   pricing
@@ -30,8 +31,10 @@ export async function calculateOrder({ productIds, currency, reseller }) {
           .lean()
       : []
 
+  // Every product that is for sale right now (database, or the built-in catalogue).
+  const { products } = await getCatalogue()
   const lines = [...quantities.entries()].map(([productId, quantity]) => {
-    const product = allProducts.find((entry) => entry.id === productId)
+    const product = products.find((entry) => entry.id === productId)
     if (!product) throw new Error('Your cart contains an unavailable product.')
     const quotation = quotations.find(
       (entry) =>

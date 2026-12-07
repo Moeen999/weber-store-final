@@ -35,24 +35,129 @@ export const overview = asyncHandler(async (_req, res) => {
 
 /* ---------- orders ---------- */
 
-/** GET /api/admin/orders?status=&limit= */
+/** Every status an order can have, in the order the admin portal lists them. */
+export const ORDER_STATUSES = [
+  'awaiting_payment',
+  'pending_payment_verification',
+  'payment_verified',
+  'additional_information_required',
+  'payment_rejected',
+  'completed',
+  'cancelled',
+]
+
+/** Moving an order to one of these also closes its pending payment proof and emails the customer. */
+const REVIEW_STATUSES = {
+  payment_verified: 'verified',
+  payment_rejected: 'rejected',
+  additional_information_required: 'additional_information_required',
+}
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** GET /api/admin/orders?status=&q=&page=&perPage= — one page of orders with counters. */
 export const listOrders = asyncHandler(async (req, res) => {
-  const filter = req.query.status ? { status: String(req.query.status).slice(0, 40) } : {}
-  const orders = await Order.find(filter)
-    .sort({ createdAt: -1 })
-    .limit(limitOf(req))
-    .lean()
-  res.json({ ok: true, orders: orders.map(plain) })
+  const status = String(req.query.status ?? '')
+  const search = String(req.query.q ?? '').trim().slice(0, 80)
+  const perPage = Math.min(100, Math.max(1, Number(req.query.perPage ?? req.query.limit) || 25))
+  const page = Math.max(1, Number(req.query.page) || 1)
+
+  const filter = {}
+  if (ORDER_STATUSES.includes(status)) filter.status = status
+  if (search) {
+    const pattern = new RegExp(escapeRegex(search), 'i')
+    filter.$or = [
+      { orderReference: pattern },
+      { customerName: pattern },
+      { customerEmail: pattern },
+      { customerPhone: pattern },
+    ]
+  }
+
+  const [countRows, total, orders] = await Promise.all([
+    Order.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    Order.countDocuments(filter),
+    Order.find(filter).sort({ createdAt: -1 }).skip((page - 1) * perPage).limit(perPage).lean(),
+  ])
+
+  // Newest payment submission per order: how, and whether, the customer paid.
+  const submissions = orders.length
+    ? await PaymentSubmission.find({ order: { $in: orders.map((order) => order._id) } })
+        .sort({ createdAt: -1 })
+        .select(
+          'order paymentMethod status transactionReference amountTransferred settlementCurrency requiredAmount',
+        )
+        .lean()
+    : []
+  const paymentByOrder = new Map()
+  for (const submission of submissions) {
+    const key = String(submission.order)
+    if (paymentByOrder.has(key)) continue
+    paymentByOrder.set(key, {
+      submissionId: String(submission._id),
+      method: submission.paymentMethod,
+      status: submission.status,
+      transactionReference: submission.transactionReference,
+      amountTransferred: submission.amountTransferred,
+      settlementCurrency: submission.settlementCurrency,
+      requiredAmount: submission.requiredAmount,
+    })
+  }
+
+  const counts = { all: 0 }
+  for (const name of ORDER_STATUSES) counts[name] = 0
+  for (const { _id, count } of countRows) {
+    counts.all += count
+    counts[_id] = count
+  }
+
+  res.json({
+    ok: true,
+    orders: orders.map((order) => ({
+      ...plain(order),
+      itemCount: (order.lines ?? []).reduce((sum, line) => sum + (Number(line.quantity) || 1), 0),
+      payment: paymentByOrder.get(String(order._id)) ?? null,
+    })),
+    page,
+    perPage,
+    total,
+    counts,
+    statuses: ORDER_STATUSES,
+  })
 })
 
-/** PATCH /api/admin/orders/:id { status } */
+/**
+ * PATCH /api/admin/orders/:id { status, note? }
+ * Verified / rejected / more information also closes the pending proof and
+ * emails the customer — the same as reviewing the proof itself.
+ */
 export const updateOrder = asyncHandler(async (req, res) => {
   const status = String(req.body?.status ?? '')
-    .trim()
-    .slice(0, 40)
-  if (!status) throw new HttpError(400, 'Provide an order status')
-  const order = await Order.findByIdAndUpdate(idParam(req), { status }, { new: true }).lean()
-  if (!order) throw new HttpError(404, 'Order not found')
+  if (!ORDER_STATUSES.includes(status)) throw new HttpError(400, 'Unknown order status')
+  const note = String(req.body?.note ?? '').trim().slice(0, 1000)
+
+  const before = await Order.findById(idParam(req)).lean()
+  if (!before) throw new HttpError(404, 'Order not found')
+  const order = await Order.findByIdAndUpdate(before._id, { status }, { new: true }).lean()
+
+  const by = req.admin?.email ?? 'x-admin-secret'
+  await PaymentAuditEvent.create({
+    event: 'order_status_changed',
+    orderReference: order.orderReference,
+    details: { from: before.status, to: status, note, by },
+  })
+
+  const submissionStatus = REVIEW_STATUSES[status]
+  if (submissionStatus) {
+    await PaymentSubmission.findOneAndUpdate(
+      { orderReference: order.orderReference, status: 'pending' },
+      { status: submissionStatus, reviewReason: note },
+    ).lean()
+    sendOrderStatusEmail({
+      order: plain(order),
+      submission: { status: submissionStatus, reviewReason: note },
+    }).catch(() => {})
+  }
   res.json({ ok: true, order: plain(order) })
 })
 
