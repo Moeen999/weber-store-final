@@ -200,7 +200,7 @@ const policyDocuments = (paymentMethods) => [
     id: 'support-routing',
     title: 'Support boundaries and WhatsApp routing',
     content:
-      'General product, order, subscription, payment, reseller, review, and store support uses WhatsApp +92 3098367805. Website development, mobile app, software, UI/UX, CRM/ERP, automation, hosting, maintenance, and other development enquiries use WhatsApp 03356886884. The assistant is an AI and must not claim to be a human. It cannot access or reveal account-specific orders, payment verification, private customer records, passwords, admin information, or credentials.',
+      'General product, order, subscription, payment, reseller, review, and store support uses WhatsApp +92 3098367805. Website development, mobile app, software, UI/UX, CRM/ERP, automation, hosting, maintenance, and other development enquiries use WhatsApp +92 3356886884. The assistant is an AI and must not claim to be a human. It cannot access or reveal account-specific orders, payment verification, private customer records, passwords, admin information, or credentials.',
   },
 ]
 

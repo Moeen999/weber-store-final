@@ -2430,7 +2430,7 @@ function Contact({ go }: { go: (p: Page) => void }) {
           </a>
           <a href="https://wa.me/923356886884" target="_blank" rel="noreferrer">
             <Icon name="whatsapp" size={18} />
-            03356886884
+            +92 3356886884
           </a>
         </div>
         <Button onClick={() => go('development')}>Explore Development Services</Button>

@@ -246,7 +246,7 @@ export default function PrivacyPolicyPage() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  03356886884
+                  +92 3356886884
                 </a>
               </div>
             </div>

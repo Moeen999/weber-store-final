@@ -950,7 +950,7 @@ export default function DevelopmentPage() {
           For more information, contact us at{' '}
           <a href={`mailto:${DEVELOPMENT_EMAIL}`}>{DEVELOPMENT_EMAIL}</a> or WhatsApp:{' '}
           <a href={contactWhatsApp} target="_blank" rel="noreferrer">
-            03356886884
+            +92 3356886884
           </a>
           .
         </strong>
