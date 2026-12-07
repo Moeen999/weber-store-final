@@ -2,16 +2,24 @@
 
 ```
 weber-store/
-├── frontend/   Next.js 16 + Tailwind storefront  → http://localhost:3000
-├── backend/    Express + MongoDB Atlas API       → http://localhost:5000
-└── admin/      Admin portal (React + Vite)       → http://localhost:3001
+├── frontend/   Next.js 16 storefront            → http://localhost:3000
+├── backend/    Store API (Express + MongoDB)    → http://localhost:5000
+└── admin/      Admin portal: UI + its own API   → http://localhost:3001 (UI) · :5001 (API)
 ```
 
-Each folder is a complete project on its own and is deployed on its own host.
+Three independent projects, each deployed on its own host — and all reading the **same
+MongoDB Atlas database**, so a product changed in the admin portal is on the store within
+seconds.
 
-The storefront calls `/api/*`, which Next.js proxies to the backend (`frontend/next.config.ts`
-rewrites + `BACKEND_URL`), so both servers must be running. The admin portal talks to the
-same API.
+- The storefront calls `/api/*`, which Next.js proxies to the store backend
+  (`frontend/next.config.ts` rewrites + `BACKEND_URL`).
+- The admin portal (`admin/`) carries its **own small API server** (`admin/server/`) — it
+  has the admin endpoints, signs in admins and uploads pictures. In development one
+  command runs both halves; in production they deploy together as one Vercel project
+  (`admin/api/index.js` + the built UI), so the portal's session cookie stays same-origin.
+- The files the two servers share (models, env, email, auth helpers …) are kept identical
+  by a script: change them in `backend/src`, then run `npm run sync:admin-server` in
+  `backend/`. `admin/server` is committed, so the Vercel deployment needs no build tricks.
 
 ## First-time setup
 
@@ -19,88 +27,55 @@ same API.
 npm run setup        # installs backend/, frontend/ and admin/ dependencies
 ```
 
-Then open `backend/.env` and add your Atlas connection string:
+Then fill in the `.env` files (each folder has a `.env.example` explaining every key):
 
-```
-MONGODB_URI=mongodb+srv://USER:PASS@cluster0.xxxxx.mongodb.net/weber_store?retryWrites=true&w=majority
-```
+- `backend/.env` — `MONGODB_URI` plus the store's keys (already filled in).
+- `admin/.env` — the **same `MONGODB_URI`**, its own `JWT_SECRET`/`ADMIN_SECRET`, the
+  SMTP + Cloudinary keys, `SITE_URL` (the storefront's URL) and `REVALIDATE_SECRET`
+  (same value as in `frontend/.env`).
 
-All other keys are already filled in (`SMTP_*`, `APP_OPENAI_API_KEY`, …). `backend/.env.example`
-lists every variable and what it does.
-
-Three checks you can run from `backend/`:
-
-| Command | Checks |
-| --- | --- |
-| `npm run check:email` | Sends one test email with the SMTP settings |
-| `npm run check:cloudinary` | Uploads and deletes a test image (payment proofs + product pictures) |
-| `npm run seed:admin -- you@example.com` | Creates an admin portal account and prints its password |
-
-The bank / JazzCash / Binance receiving details shown on the payment page are already
-seeded; to change them, edit `backend/scripts/seed-payment-settings.mjs` and run
-`npm run seed:payment-settings` once.
+Checks (from their folders): `npm run check:email`, `npm run check:cloudinary`.
 
 ## Run
 
-Start each part in its own terminal. From the root:
+One terminal per project:
 
 ```bash
-npm run dev:backend     # terminal 1 → http://localhost:5000
-npm run dev:frontend    # terminal 2 → http://localhost:3000
-npm run dev:admin       # terminal 3 → http://localhost:3001
+npm run dev:backend     # → http://localhost:5000
+npm run dev:frontend    # → http://localhost:3000
+npm run dev:admin       # → portal http://localhost:3001 · its API http://localhost:5001
 ```
 
-The same commands work inside the folders (`cd backend` → `npm run dev`, …), which is how
-each one runs on its own host. API health: http://localhost:5000/api/health (`"db": true`).
+`dev:admin` starts the portal and its API together (`admin/dev.mjs`). API health:
+`/api/health` on either port.
 
-> `ECONNREFUSED localhost:5000` in the frontend terminal only means the backend is not
-> running — start it and the error goes away.
->
-> If the backend ever prints `Cannot reach MongoDB`, no restart is needed: the API stays up,
-> reconnects by itself, and answers `503 The database is temporarily unreachable` meanwhile.
-> The storefront keeps showing the catalogue that ships in code.
+> If the store backend prints `Cannot reach MongoDB`, it stays up and reconnects by
+> itself; the storefront then shows the catalogue that ships in code.
 
 ## Where the data lives
 
-- **Products and prices — MongoDB, managed in the admin portal.** The first time the API
-  starts with an empty database it copies in the catalogue from `frontend/src/data/catalogue.ts`
-  (products 101–180). From then on the portal is the way to change products; the API charges
-  exactly what the portal shows, and the storefront refreshes itself within seconds of every
-  change (and on its own within about 30 seconds). The file stays as the fallback for
-  whenever the database is unreachable.
-- **Orders, payment proofs, resellers, reviews, admin accounts, payment receiving details** —
-  MongoDB Atlas. Orders and products are managed in the admin portal; the rest through the
-  admin endpoints in `backend/README.md`.
-
-## Admin portal
-
-Sign in with an admin account (create one with `npm run seed:admin`, see above):
-
-- **Orders** — the live list of orders (refreshes every 10 s), with the customer's payment
-  details and screenshot, and a status dropdown per order. Setting an order to *Payment
-  verified / rejected / more information needed* also emails the customer.
-- **Inventory** — add, edit, hide and delete products: prices, descriptions, features,
-  activation notes and a picture (stored on Cloudinary).
+- **Products and prices — MongoDB, managed in the admin portal.** The store backend
+  copies the catalogue from `frontend/src/data/catalogue.ts` into an empty database on
+  first start; from then on the portal is the way to change products. The store API
+  charges exactly what the portal shows (its catalogue cache refreshes within 20 s), and
+  the storefront refreshes its pages right after every portal change
+  (`REVALIDATE_SECRET`).
+- **Orders, payment proofs, resellers, reviews, admin accounts, payment receiving
+  details** — MongoDB Atlas.
 
 ## Deploying
 
-- **Storefront → Vercel.** Import the repository with *Root Directory* set to `frontend`.
-  Dependencies are installed with npm from `frontend/package-lock.json` — do not add a
-  `pnpm-lock.yaml` or `yarn.lock` there, or Vercel switches package manager and the build fails.
-  In *Project → Settings → Environment Variables* set `BACKEND_URL=<hosted backend URL>`
-  **before deploying**: the `/api/*` proxy target is fixed at build time. Set
-  `REVALIDATE_SECRET` there too (same value as in `backend/.env`) so the API can refresh the
-  pages after a product changes.
-- **Backend → any Node host** (Hostinger, Render, Railway, …): Node 24, install with `npm install`,
-  start with `npm start`, and set the keys from `backend/README.md` — including its `SITE_URL`,
-  which must point at the storefront.
-- **Admin portal →** either let the API serve it (run `npm run build` in `admin/` once; it
-  appears at `<API origin>/admin`) or host `admin/` as a static site — see `admin/README.md`.
-- **Images are stored directly in git.** Figma's export routed them through Git LFS, which left
-  130-byte pointer files in the repository, so every PNG/JPG was broken on Vercel.
-  `frontend/.gitattributes` disables LFS for them — keep it. A quick check:
-  `git grep --cached -l "git-lfs.github.com/spec"` must print nothing. The site images are
-  WebP sized to what the page displays (one PNG is kept for social-share previews only).
+- **Admin portal → Vercel** (free tier is enough). One project: Root Directory `admin`,
+  framework Vite (build `npm run build`, output `dist`). Set its env vars
+  (`admin/.env.example` lists them all) and deploy — the portal UI is served as static
+  files and `vercel.json` routes `/api/*` to `admin/api/index.js`.
+- **Storefront → Vercel or Hostinger.** Root Directory `frontend`, set `BACKEND_URL`
+  (the hosted store backend) and `REVALIDATE_SECRET` **before deploying**.
+- **Store backend → any Node host** (Hostinger, Render, Railway, …): Node 24,
+  `npm install` + `npm start`, keys from `backend/README.md`. Its `SITE_URL` must point
+  at the storefront. (The admin portal does **not** run from this project any more.)
+- **Images are stored directly in git** — `frontend/.gitattributes` keeps Git LFS away
+  from them; keep it.
 
-Until the backend is hosted, the deployed storefront renders fine (with the catalogue from
-code) but every form and action that calls `/api/*` fails.
+Until the store backend is hosted, the deployed storefront renders fine (with the
+catalogue from code) but every form and action that calls `/api/*` fails.

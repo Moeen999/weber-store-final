@@ -1,8 +1,10 @@
 import { Schema, model } from 'mongoose'
 
 /**
- * Admin portal account. There is no public registration: accounts are created
- * once with `npm run seed:admin -- <email>` and live only in the database.
+ * Admin portal account. Used by the admin server only — it lives here because
+ * `backend/src` is the single source of every schema (see
+ * scripts/sync-admin-server.mjs). There is no public registration: accounts are
+ * created once with the admin's `npm run seed:admin -- <email>`.
  */
 const adminSchema = new Schema(
   {

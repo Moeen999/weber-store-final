@@ -66,7 +66,8 @@ export const adminLogin = asyncHandler(async (req, res) => {
   )
 
   if (notify) {
-    notifyAdminLogin({
+    // Awaited: a serverless host may freeze the request as soon as it has answered.
+    await notifyAdminLogin({
       adminName: admin.name,
       adminEmail: admin.email,
       ip: clientIp(req),

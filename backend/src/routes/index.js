@@ -1,6 +1,5 @@
 import { Router } from 'express'
 import { dbState, requireDB } from '../middleware/error.js'
-import { adminWriteAllowed, requireAdmin } from '../middleware/auth.js'
 import { createOrder, trackOrder } from '../controllers/orderController.js'
 import {
   bulkRequest,
@@ -19,30 +18,6 @@ import { createReview, listReviews } from '../controllers/reviewController.js'
 import { chat } from '../controllers/aiSupportController.js'
 import { botCatalogue } from '../controllers/botController.js'
 import { publicCatalogue } from '../controllers/catalogueController.js'
-import { adminLogin, adminLogout, adminMe } from '../controllers/adminAuthController.js'
-import {
-  createProduct,
-  deleteProduct,
-  listProducts,
-  updateProduct,
-  uploadProductImage,
-} from '../controllers/adminCatalogueController.js'
-import {
-  getSettings,
-  listAllReviews,
-  listBulkRequests,
-  listOrders as listAllOrders,
-  listPaymentSubmissions,
-  listResellers,
-  overview,
-  paymentProof,
-  reviewBulkRequest,
-  reviewPaymentSubmission,
-  updateOrder,
-  updateReseller,
-  updateReview,
-  updateSettings,
-} from '../controllers/adminController.js'
 
 export const apiRouter = Router()
 
@@ -81,32 +56,5 @@ apiRouter.route('/reseller/orders').get(listOrders).post(createResellerOrder)
 // reviews
 apiRouter.route('/reviews').get(listReviews).post(createReview)
 
-/* ---------- admin (admin portal session, or header `x-admin-secret` for scripts) ---------- */
-
-// Only the portal itself may change anything; signing in needs the database but not a session.
-apiRouter.use('/admin', adminWriteAllowed)
-apiRouter.post('/admin/auth/login', adminLogin)
-apiRouter.post('/admin/auth/logout', adminLogout)
-
-apiRouter.use('/admin', requireAdmin)
-apiRouter.get('/admin/auth/me', adminMe)
-apiRouter.get('/admin/overview', overview)
-
-// inventory
-apiRouter.get('/admin/products', listProducts)
-apiRouter.post('/admin/products', uploadProductImage, createProduct)
-apiRouter.patch('/admin/products/:productId', uploadProductImage, updateProduct)
-apiRouter.delete('/admin/products/:productId', deleteProduct)
-
-apiRouter.get('/admin/orders', listAllOrders)
-apiRouter.patch('/admin/orders/:id', updateOrder)
-apiRouter.get('/admin/payment-submissions', listPaymentSubmissions)
-apiRouter.patch('/admin/payment-submissions/:id', reviewPaymentSubmission)
-apiRouter.get('/admin/payment-submissions/:id/proof', paymentProof)
-apiRouter.get('/admin/resellers', listResellers)
-apiRouter.patch('/admin/resellers/:id', updateReseller)
-apiRouter.get('/admin/bulk-requests', listBulkRequests)
-apiRouter.patch('/admin/bulk-requests/:id', reviewBulkRequest)
-apiRouter.get('/admin/reviews', listAllReviews)
-apiRouter.patch('/admin/reviews/:id', updateReview)
-apiRouter.route('/admin/payment-settings').get(getSettings).put(updateSettings)
+/* The admin portal has its own service in admin/server/ — same database, its own
+   deployment (see admin/README.md). Nothing admin lives here any more. */

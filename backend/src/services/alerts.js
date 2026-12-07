@@ -107,7 +107,7 @@ export function sendPaymentSubmissionEmail({ order, submission, reseller, proof 
   )
 }
 
-/** Tells the admins that someone signed in to the admin portal. */
+/** Tells the admins that someone signed in to the admin portal. Resolves once both messages are out. */
 export function notifyAdminLogin({ adminName, adminEmail, ip, userAgent }) {
   const subject = `Admin sign-in — ${adminEmail}`
   const rows = [
@@ -117,8 +117,10 @@ export function notifyAdminLogin({ adminName, adminEmail, ip, userAgent }) {
     ['IP address', ip || '—'],
     ['Browser', userAgent || '—'],
   ]
-  fire(toAdmin(subject, page(subject, table(rows)), asText(subject, rows)))
-  fire(sendTelegramMessage(telegram('🔐 Admin sign-in', rows.slice(0, 3))))
+  return Promise.allSettled([
+    toAdmin(subject, page(subject, table(rows)), asText(subject, rows)),
+    sendTelegramMessage(telegram('🔐 Admin sign-in', rows.slice(0, 3))),
+  ])
 }
 
 export function notifyPaymentSubmitted({ order, submission }) {
