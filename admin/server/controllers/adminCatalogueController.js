@@ -4,14 +4,14 @@ import { env } from '../config/env.js'
 import { HttpError, asyncHandler } from '../middleware/error.js'
 import {
   catalogueChanged,
-  ensureCatalogueSeeded,
   listAdminProducts,
   nextProductId,
   toAdminProduct,
 } from '../services/catalogue.js'
 import { ImageUploadError, uploadImage, deleteCloudinaryImage } from '../services/storage.js'
 
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+// Vercel refuses request bodies over 4.5 MB, so the limit stays just under that.
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const VISUALS = ['pearl', 'graphite', 'silver', 'onyx']
 const DETAIL_KEYS = [
@@ -137,7 +137,7 @@ function validateProduct(source, { partial = false } = {}) {
 
 /** Uploads the attached picture (if any) to Cloudinary. */
 async function storeImage(req) {
-  if (req.imageTooLarge) throw new HttpError(413, 'The image is larger than 5 MB.')
+  if (req.imageTooLarge) throw new HttpError(413, 'The image is larger than 4 MB.')
   if (!req.file) return null
   if (!IMAGE_TYPES.has(req.file.mimetype)) {
     throw new HttpError(415, 'Images must be JPG, PNG or WebP.')
@@ -165,7 +165,6 @@ export const listProducts = asyncHandler(async (_req, res) => {
 
 /** POST /api/admin/products — JSON, or multipart with a `data` JSON field and an `image` file. */
 export const createProduct = asyncHandler(async (req, res) => {
-  await ensureCatalogueSeeded()
   const { values, errors } = validateProduct(readBody(req))
   if (values.originalPrice != null && values.originalPrice <= values.price) {
     errors.originalPrice = 'The original price must be higher than the current price.'

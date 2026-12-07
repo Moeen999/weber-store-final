@@ -153,7 +153,8 @@ export const updateOrder = asyncHandler(async (req, res) => {
       { orderReference: order.orderReference, status: 'pending' },
       { status: submissionStatus, reviewReason: note },
     ).lean()
-    sendOrderStatusEmail({
+    // Awaited: a serverless host may freeze the request as soon as it has answered.
+    await sendOrderStatusEmail({
       order: plain(order),
       submission: { status: submissionStatus, reviewReason: note },
     }).catch(() => {})
@@ -207,7 +208,8 @@ export const reviewPaymentSubmission = asyncHandler(async (req, res) => {
     details: { submissionId: String(submission._id), status, reviewReason: submission.reviewReason },
   })
   if (order && status !== 'pending') {
-    sendOrderStatusEmail({ order: plain(order), submission: plain(submission) }).catch(() => {})
+    // Awaited: a serverless host may freeze the request as soon as it has answered.
+    await sendOrderStatusEmail({ order: plain(order), submission: plain(submission) }).catch(() => {})
   }
   res.json({ ok: true, submission: plain(submission), order: order ? plain(order) : null })
 })

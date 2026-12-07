@@ -5,17 +5,16 @@
 //   npm run seed:admin -- name@example.com "a-password"     → sets that password
 //   npm run seed:admin -- name@example.com "a-password" "Display name"
 //
-// Run it once per admin; the account is stored in the database.
+// Run it from admin/ (it reads admin/.env). Accounts are stored in the database.
 import 'dotenv/config'
 import crypto from 'node:crypto'
 import mongoose from 'mongoose'
-import { env } from '../src/config/env.js'
-import { Admin } from '../src/models/Admin.js'
-import { hashPassword } from '../src/lib/auth.js'
+import { env } from '../server/config/env.js'
+import { Admin } from '../server/models/Admin.js'
+import { hashPassword } from '../server/lib/auth.js'
 
 const [email, password, name] = process.argv.slice(2)
-const usage =
-  'Usage: npm run seed:admin -- <email> ["password"] ["display name"]'
+const usage = 'Usage: npm run seed:admin -- <email> ["password"] ["display name"]'
 
 if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
   console.error(usage)
@@ -47,8 +46,6 @@ if (generated) {
 } else {
   console.log('Password updated to the one you gave.')
 }
-console.log(`Sign in at the admin portal${
-  env.isProd ? '' : ' (development: http://localhost:3001)'
-}\n`)
+console.log('Sign in at the admin portal (development: http://localhost:3001)\n')
 
 await mongoose.disconnect()

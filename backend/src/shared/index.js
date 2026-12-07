@@ -10,7 +10,7 @@ export {
 } from '../../../frontend/src/data/catalogue.ts'
 export { catalogueApplicationGroups } from '../../../frontend/src/data/catalogue-groups.ts'
 export { getProductDetails } from '../../../frontend/src/data/product-details.ts'
-export { getProductImage } from '../../../frontend/src/data/product-images.ts'
+export { getProductImage, productImageAssets } from '../../../frontend/src/data/product-images.ts'
 export * as pricing from '../../../frontend/src/lib/reseller-pricing.ts'
 export {
   REVIEW_CATEGORIES,

@@ -1,7 +1,4 @@
-import fs from 'node:fs'
-import path from 'node:path'
 import { createApp } from './app.js'
-import { adminDist } from './config/paths.js'
 import { disconnectDB, startDB } from './config/db.js'
 import { emailConfigured, env } from './config/env.js'
 import { dbState } from './middleware/error.js'
@@ -25,21 +22,14 @@ const storageLabel = (mode) =>
       ? 'backend/uploads (Cloudinary keys not set)'
       : 'MISCONFIGURED — see the warning above'
 
-const adminPortalLabel = () =>
-  fs.existsSync(path.join(adminDist, 'index.html'))
-    ? `http://localhost:${env.port}/admin`
-    : 'npm run dev inside admin/ → http://localhost:3001'
-
 async function start() {
   // Never fails: the API starts even when Atlas is unreachable and reconnects by itself.
   await startDB()
   // First start only: stores the built-in catalogue in the database.
   await ensureCatalogueSeeded().catch(() => {})
 
-  if (env.isProd && (env.jwtSecret.includes('change-me') || env.adminSecret === 'dev-admin-secret')) {
-    console.warn(
-      '[startup] JWT_SECRET / ADMIN_SECRET are using development defaults — set real values in production.',
-    )
+  if (env.isProd && env.jwtSecret.includes('change-me')) {
+    console.warn('[startup] JWT_SECRET is using the development default — set a real value in production.')
   }
 
   const storage = storageStatus()
@@ -54,8 +44,7 @@ async function start() {
     console.log(`  mongodb           : ${dbLabel()}`)
     console.log(`  email (SMTP)      : ${emailConfigured() ? 'configured' : 'not configured'}`)
     console.log(`  ai assistant      : ${env.openaiApiKey ? 'configured' : 'not configured'}`)
-    console.log(`  payment proofs   : ${storageLabel(storage.mode)}`)
-    console.log(`  admin portal     : ${adminPortalLabel()}`)
+    console.log(`  payment proofs    : ${storageLabel(storage.mode)}`)
   })
 
   // Logs in to the SMTP account once, so a wrong app password shows up at start-up.

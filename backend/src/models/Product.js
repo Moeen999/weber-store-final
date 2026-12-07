@@ -48,3 +48,28 @@ productSchema.index({ brand: 1 })
 productSchema.index({ deletedAt: 1 })
 
 export const Product = model('Product', productSchema)
+
+/**
+ * A product document in the shape the storefront and the pricing code expect
+ * (`Product` in frontend/src/data/catalogue.ts). Used by both servers: the store
+ * API for its catalogue feed and the admin portal for its inventory list.
+ */
+export function toStorefrontProduct(doc) {
+  const product = {
+    id: doc.productId,
+    name: doc.name,
+    brand: doc.brand,
+    category: doc.category,
+    duration: doc.duration,
+    price: doc.price,
+    tag: doc.duration,
+    description: doc.description ?? '',
+    mark: doc.mark ?? '',
+    visual: doc.visual ?? 'pearl',
+    rating: doc.rating ?? 0,
+  }
+  for (const key of ['originalPrice', 'reviews', 'delivery', 'badge', 'stock', 'image']) {
+    if (doc[key] !== null && doc[key] !== undefined && doc[key] !== '') product[key] = doc[key]
+  }
+  return product
+}
