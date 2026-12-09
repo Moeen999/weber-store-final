@@ -1,6 +1,6 @@
-import { createRequire } from 'node:module'
 import { env } from '../config/env.js'
 import { Product, toStorefrontProduct } from '../models/Product.js'
+import { artworkAssets } from '../data/artwork.mjs'
 
 /**
  * The admin server's view of the catalogue: it reads and writes the same
@@ -10,7 +10,8 @@ import { Product, toStorefrontProduct } from '../models/Product.js'
 
 // The storefront's built-in product logos (generated from the storefront's data by
 // `npm run sync:admin-server`), so the inventory list shows what the store shows.
-const { byBrand, byProductId } = createRequire(import.meta.url)('../data/artwork.json')
+// A plain static import, so serverless bundlers trace and include it.
+const { byBrand, byProductId } = artworkAssets
 const normalizeBrand = (brand) =>
   String(brand ?? '')
     .toLowerCase()

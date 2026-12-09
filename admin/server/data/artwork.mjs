@@ -1,4 +1,7 @@
-{
+// Generated from the storefront's product-image data — do not edit here.
+// (backend/ → npm run sync:admin-server)
+
+export const artworkAssets = {
   "byBrand": {
     "amazon": "/assets/product-logos/amazon.svg",
     "apple": "/assets/product-logos/apple.svg",

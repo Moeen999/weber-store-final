@@ -62,13 +62,18 @@ for (const relativePath of SHARED_FILES) {
 }
 
 // The store's built-in product artwork, so the inventory list can show a product's
-// logo without the admin server having access to the storefront's code.
-const artworkFile = path.join(adminServer, 'data', 'artwork.json')
-const artwork = `${JSON.stringify(productImageAssets, null, 2)}\n`
+// logo without the admin server having access to the storefront's code. Generated
+// as a plain ES module — serverless bundlers trace static imports, but not
+// dynamically required JSON files.
+const artworkFile = path.join(adminServer, 'data', 'artwork.mjs')
+const artwork =
+  '// Generated from the storefront\'s product-image data — do not edit here.\n' +
+  '// (backend/ → npm run sync:admin-server)\n\n' +
+  `export const artworkAssets = ${JSON.stringify(productImageAssets, null, 2)}\n`
 const currentArtwork = fs.existsSync(artworkFile) ? fs.readFileSync(artworkFile, 'utf8') : null
 if (currentArtwork !== artwork) {
   differences += 1
-  console.log(`${checkOnly ? 'differs' : 'synced'}  server/data/artwork.json`)
+  console.log(`${checkOnly ? 'differs' : 'synced'}  server/data/artwork.mjs`)
   if (!checkOnly) {
     fs.mkdirSync(path.dirname(artworkFile), { recursive: true })
     fs.writeFileSync(artworkFile, artwork)

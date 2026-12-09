@@ -11,6 +11,14 @@ const ready = startDB()
 const app = createAdminApp()
 
 export default async function handler(req, res) {
-  await ready
-  return app(req, res)
+  try {
+    await ready
+    return app(req, res)
+  } catch (error) {
+    // Anything escaping here would otherwise only show up as "FUNCTION_INVOCATION_FAILED".
+    console.error('[api] unhandled error:', error)
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Something went wrong' })
+    }
+  }
 }
