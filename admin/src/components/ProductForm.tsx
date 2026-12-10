@@ -5,7 +5,7 @@ import { storeLink } from '../util'
 import { Field, Modal, ProductThumb, Toggle } from './ui'
 
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024
 
 const emptyInput: ProductInput = {
   name: '',
@@ -101,7 +101,7 @@ export default function ProductForm({
       return
     }
     if (candidate.size > MAX_IMAGE_BYTES) {
-      setImageError('The image is larger than 5 MB.')
+      setImageError('The image is larger than 4 MB.')
       return
     }
     setImageError('')
@@ -262,7 +262,7 @@ export default function ProductForm({
               }}
             >
               <strong>{file ? file.name : currentPicture ? 'Replace picture' : 'Add a picture'}</strong>
-              <span>Click or drop an image here · JPG, PNG or WebP up to 5 MB</span>
+              <span>Click or drop an image here · JPG, PNG or WebP up to 4 MB</span>
               <input
                 ref={fileInput}
                 type="file"

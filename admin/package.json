@@ -3,23 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Weber Store admin portal — UI (React + Vite) and its own API server",
+  "description": "Weber Store admin portal — React + Vite single-page app (talks to admin-backend/)",
   "scripts": {
-    "dev": "node dev.mjs",
-    "dev:portal": "vite --port 3001 --strictPort",
-    "dev:server": "node --watch server/server.js",
+    "dev": "vite --port 3001 --strictPort",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
-    "start": "node server/server.js",
-    "seed:admin": "node scripts/seed-admin.mjs"
+    "preview": "vite preview --port 3001 --strictPort"
   },
   "dependencies": {
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "express": "^4.22.3",
-    "mongoose": "^8.9.0",
-    "multer": "^1.4.5-lts.1",
-    "nodemailer": "^7.0.13",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

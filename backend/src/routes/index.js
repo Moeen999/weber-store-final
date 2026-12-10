@@ -56,5 +56,5 @@ apiRouter.route('/reseller/orders').get(listOrders).post(createResellerOrder)
 // reviews
 apiRouter.route('/reviews').get(listReviews).post(createReview)
 
-/* The admin portal has its own service in admin/server/ — same database, its own
-   deployment (see admin/README.md). Nothing admin lives here any more. */
+/* The admin portal has its own API in admin-backend/ — same database, its own
+   deployment (see admin-backend/README.md). Nothing admin lives here. */

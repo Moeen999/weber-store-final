@@ -206,6 +206,18 @@ button:disabled {
   color: var(--ink);
 }
 
+/* A link-styled button that keeps the colour and size of the text around it. */
+.link-button.as-text {
+  color: inherit;
+  font-size: inherit;
+  text-decoration-color: rgba(23, 23, 23, 0.35);
+}
+
+.link-button.as-text:hover {
+  color: inherit;
+  text-decoration-color: currentColor;
+}
+
 .icon-button {
   width: 34px;
   height: 34px;

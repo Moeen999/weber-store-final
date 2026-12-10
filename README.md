@@ -2,55 +2,61 @@
 
 ```
 weber-store/
-├── frontend/   Next.js 16 storefront            → http://localhost:3000
-├── backend/    Store API (Express + MongoDB)    → http://localhost:5000
-└── admin/      Admin portal: UI + its own API   → http://localhost:3001 (UI) · :5001 (API)
+├── frontend/       Next.js 16 storefront             → http://localhost:3000
+├── backend/        Store API (Express + MongoDB)     → http://localhost:5000
+├── admin/          Admin portal — the UI only (React + Vite) → http://localhost:3001
+└── admin-backend/  Admin API (Express + MongoDB)     → http://localhost:5001
 ```
 
-Three independent projects, each deployed on its own host — and all reading the **same
-MongoDB Atlas database**, so a product changed in the admin portal is on the store within
-seconds.
+Four independent projects, each with its own `package.json`, `.env` and deployment.
+The two APIs read the **same MongoDB Atlas database**, so a product changed in the admin
+portal is on the store within seconds.
 
-- The storefront calls `/api/*`, which Next.js proxies to the store backend
-  (`frontend/next.config.ts` rewrites + `BACKEND_URL`).
-- The admin portal (`admin/`) carries its **own small API server** (`admin/server/`) — it
-  has the admin endpoints, signs in admins and uploads pictures. In development one
-  command runs both halves; in production they deploy together as one Vercel project
-  (`admin/api/index.js` + the built UI), so the portal's session cookie stays same-origin.
-- The files the two servers share (models, env, email, auth helpers …) are kept identical
-  by a script: change them in `backend/src`, then run `npm run sync:admin-server` in
-  `backend/`. `admin/server` is committed, so the Vercel deployment needs no build tricks.
+```
+storefront ─► frontend (:3000) ─/api/*─► backend (:5000) ──────────────┐
+                                                                       ├─► MongoDB Atlas
+admin portal ─► admin (:3001) ─/api/*─► admin-backend (:5001) ─────────┘
+```
+
+- The storefront calls `/api/*`, which Next.js forwards to the store backend
+  (`frontend/next.config.ts` + `BACKEND_URL`).
+- The admin portal calls `/api/admin/*`. In development the Vite dev server forwards
+  `/api` to `admin-backend`; in production it calls the admin API's own address
+  (`VITE_API_URL`). The admin API has **all** admin features: sign-in, inventory and
+  pictures, orders and payment proofs, resellers, quotations, reviews, receiving details.
+- The store API has no admin endpoints, and the admin API serves no pages.
 
 ## First-time setup
 
 ```bash
-npm run setup        # installs backend/, frontend/ and admin/ dependencies
+npm run setup        # installs backend/, frontend/, admin/ and admin-backend/ dependencies
 ```
 
 Then fill in the `.env` files (each folder has a `.env.example` explaining every key):
 
-- `backend/.env` — `MONGODB_URI` plus the store's keys (already filled in).
-- `admin/.env` — the **same `MONGODB_URI`**, its own `JWT_SECRET`/`ADMIN_SECRET`, the
-  SMTP + Cloudinary keys, `SITE_URL` (the storefront's URL) and `REVALIDATE_SECRET`
+- `backend/.env` — `MONGODB_URI` plus the store's keys.
+- `admin-backend/.env` — the **same `MONGODB_URI`**, its own `JWT_SECRET`/`ADMIN_SECRET`,
+  the SMTP + Cloudinary keys, `SITE_URL` (the storefront's URL) and `REVALIDATE_SECRET`
   (same value as in `frontend/.env`).
+- `admin/.env` — nothing to set for development (`VITE_API_URL` stays empty).
 
-Checks (from their folders): `npm run check:email`, `npm run check:cloudinary`.
+Checks (from `backend/`): `npm run check:email`, `npm run check:cloudinary`.
 
 ## Run
 
 One terminal per project:
 
 ```bash
-npm run dev:backend     # → http://localhost:5000
-npm run dev:frontend    # → http://localhost:3000
-npm run dev:admin       # → portal http://localhost:3001 · its API http://localhost:5001
+npm run dev:backend      # → http://localhost:5000
+npm run dev:frontend     # → http://localhost:3000
+npm run dev:admin-api    # → http://localhost:5001
+npm run dev:admin        # → http://localhost:3001
 ```
 
-`dev:admin` starts the portal and its API together (`admin/dev.mjs`). API health:
-`/api/health` on either port.
+API health: `/api/health` on either API.
 
-> If the store backend prints `Cannot reach MongoDB`, it stays up and reconnects by
-> itself; the storefront then shows the catalogue that ships in code.
+> If an API prints `Cannot reach MongoDB`, it stays up and reconnects by itself; the
+> storefront then shows the catalogue that ships in code.
 
 ## Where the data lives
 
@@ -65,15 +71,17 @@ npm run dev:admin       # → portal http://localhost:3001 · its API http://loc
 
 ## Deploying
 
-- **Admin portal → Vercel** (free tier is enough). One project: Root Directory `admin`,
-  framework Vite (build `npm run build`, output `dist`). Set its env vars
-  (`admin/.env.example` lists them all) and deploy — the portal UI is served as static
-  files and `vercel.json` routes `/api/*` to `admin/api/index.js`.
+- **Admin API → Vercel.** New project, Root Directory `admin-backend`, Framework Preset
+  *Other*. Keys: see `admin-backend/README.md`. Check
+  `https://<project>.vercel.app/api/health` after deploying.
+- **Admin portal → Vercel.** Root Directory `admin`, framework Vite. One key:
+  `VITE_API_URL` = the admin API's address. Then set `CORS_ORIGIN` on the admin API to
+  the portal's address.
 - **Storefront → Vercel or Hostinger.** Root Directory `frontend`, set `BACKEND_URL`
   (the hosted store backend) and `REVALIDATE_SECRET` **before deploying**.
 - **Store backend → any Node host** (Hostinger, Render, Railway, …): Node 24,
   `npm install` + `npm start`, keys from `backend/README.md`. Its `SITE_URL` must point
-  at the storefront. (The admin portal does **not** run from this project any more.)
+  at the storefront.
 - **Images are stored directly in git** — `frontend/.gitattributes` keeps Git LFS away
   from them; keep it.
 

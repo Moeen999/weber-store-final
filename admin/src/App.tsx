@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, messageOf, onUnauthorized, type Notify, type ToastTone } from './api'
+import { api, messageOf, onNotify, onUnauthorized, type Notify, type ToastTone } from './api'
 import type { Admin, Product } from './types'
 import Login from './components/Login'
 import Shell, { type View } from './components/Shell'
@@ -31,6 +31,8 @@ export default function App() {
   }, [])
 
   const notify: Notify = useCallback((message, tone = 'ok') => setToast({ message, tone }), [])
+  // Toasts for helpers that run outside React (opening payment proofs).
+  useEffect(() => onNotify(notify), [notify])
 
   const handleCounts = useCallback(
     (counts: Record<string, number>) => setPaymentsToVerify(counts.pending_payment_verification ?? 0),

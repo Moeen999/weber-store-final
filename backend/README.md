@@ -2,15 +2,15 @@
 
 Node.js + Express + MongoDB Atlas (Mongoose), ES modules. This is the **storefront's**
 API: catalogue, checkout, payments, resellers, reviews, the Weber AI Assistant, Telegram
-alerts. The admin portal is a separate project (`../admin/`) with its own small server —
-both read the same MongoDB database, so they always agree about products.
+alerts. The admin portal has its own API (`../admin-backend/`) — both read the same
+MongoDB database, so they always agree about products.
 
 The Next.js storefront proxies `/api/*` here (`frontend/next.config.ts` + `BACKEND_URL`),
 so browser calls stay same-origin without CORS.
 
 ```
 storefront ──► Next.js (:3000) ──/api/* rewrites──► this API (:5000) ──► MongoDB Atlas
-admin portal ─► its own server (admin/server, :5001 local, Vercel in production) ──┘
+admin portal ─► admin (:3001) ──/api/*──► admin API (admin-backend, :5001) ──┘
 ```
 
 ## 1. Environment keys (`backend/.env`, template in `.env.example`)
@@ -45,9 +45,9 @@ that built-in catalogue is served instead. Everything reads one cached view (20 
 checkout prices, the AI assistant, the Telegram bot feed and `GET /api/catalogue`, which
 the storefront renders from.
 
-Product changes are made in the admin portal, which writes the same collection and asks
-the storefront to refresh its pages itself (`REVALIDATE_SECRET` in `admin/.env`, matching
-`frontend/.env`). This project has **no admin endpoints** — they live in `admin/server/`.
+Product changes are made in the admin portal (`admin/` + `admin-backend/`), which writes the
+same collection and asks the storefront to refresh its pages itself (`REVALIDATE_SECRET`
+in `admin-backend/.env`, matching `frontend/.env`). This project has **no admin endpoints**.
 
 ## 4. Endpoints
 
@@ -71,18 +71,11 @@ the storefront to refresh its pages itself (`REVALIDATE_SECRET` in `admin/.env`,
 Payment receiving details (bank / JazzCash / Easypaisa / Binance) are seeded; edit
 `scripts/seed-payment-settings.mjs` and run `npm run seed:payment-settings` to change them.
 
-## 5. Keeping `admin/server` in step
+## 5. The admin API is a separate project
 
-The admin server reuses these files verbatim. After changing any of them in `backend/src`,
-run:
-
-```bash
-npm run sync:admin-server           # copies them into ../admin/server (+ data/artwork.json)
-npm run sync:admin-server -- --check  # report differences without writing
-```
-
-Shared: `config/env.js`, `config/paths.js`, `config/db.js`, `middleware/error.js`,
-`middleware/auth.js`, `lib/*`, the models, `services/alerts.js`, `services/storage.js`.
+Sign-in, inventory and the other admin endpoints live in `../admin-backend/`, which uses
+the same database. Nothing is copied between the two projects, so when a schema in
+`src/models/` changes, change it in `admin-backend/server/models/` as well.
 
 ## 6. Structure
 
@@ -94,12 +87,12 @@ backend/
 │   ├── routes/index.js      # storefront routes → controllers
 │   ├── controllers/         # order, reseller, payment, review, aiSupport, bot, catalogue
 │   ├── services/            # catalogue (products from the database), pricing, alerts, knowledge, storage
-│   ├── models/              # Mongoose schemas — the single source, mirrored into admin/server
-│   ├── middleware/          # reseller + admin sessions, errors
+│   ├── models/              # Mongoose schemas
+│   ├── middleware/          # reseller sessions, errors
 │   ├── lib/                 # auth, email (SMTP), telegram, rate limit
 │   ├── config/              # env, db, paths, register.mjs + ts-hooks.mjs
 │   └── shared/index.js      # re-exports the storefront's shared TS modules
-└── scripts/                 # seed-payment-settings, check-email, check-cloudinary, sync-admin-server
+└── scripts/                 # seed-payment-settings, check-email, check-cloudinary, import-graph
 ```
 
 ### One source of truth for prices and rules
