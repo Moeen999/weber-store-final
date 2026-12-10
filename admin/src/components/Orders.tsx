@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, messageOf, proofUrl, type Notify } from '../api'
+import { api, messageOf, openProof, type Notify } from '../api'
 import {
   EMAILING_STATUSES,
   ORDER_STATUSES,
@@ -412,9 +412,13 @@ function OrderRows({
               <strong>{PAYMENT_METHOD_LABEL[payment.method] ?? payment.method}</strong>
               <span className={`text-${proofTone(payment.status)}`}>
                 {PROOF_STATUS_LABEL[payment.status] ?? payment.status} ·{' '}
-                <a href={proofUrl(payment.submissionId)} target="_blank" rel="noreferrer">
+                <button
+                  type="button"
+                  className="link-button as-text"
+                  onClick={() => void openProof(payment.submissionId)}
+                >
                   view proof
-                </a>
+                </button>
               </span>
             </div>
           ) : (
@@ -547,9 +551,13 @@ function OrderRows({
                     <div>
                       <dt>Screenshot</dt>
                       <dd>
-                        <a href={proofUrl(payment.submissionId)} target="_blank" rel="noreferrer">
+                        <button
+                          type="button"
+                          className="link-button as-text"
+                          onClick={() => void openProof(payment.submissionId)}
+                        >
                           Open payment proof
-                        </a>
+                        </button>
                       </dd>
                     </div>
                   </dl>

@@ -1,6 +1,10 @@
 import type { Admin, Order, OrderStatus, OrdersQuery, OrdersResult, Product, ProductInput } from './types'
 
-/** Where the API lives. Empty means same origin: the API serves the portal at /admin, and Vite proxies /api in development. */
+/**
+ * Where the admin API (admin-backend/) lives. Empty means "the same address as the
+ * portal": the Vite dev server then forwards /api to http://localhost:5001. On Vercel
+ * set VITE_API_URL to the admin API's address, e.g. https://admin-api-weber.vercel.app
+ */
 export const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')
 
 export type ToastTone = 'ok' | 'error'
@@ -31,27 +35,71 @@ export function onUnauthorized(handler: () => void) {
   }
 }
 
+let notifyHandler: Notify | null = null
+
+/** Hands the app's toast function to helpers that run outside React (see openProof). */
+export function onNotify(handler: Notify) {
+  notifyHandler = handler
+  return () => {
+    notifyHandler = null
+  }
+}
+
+/* ---------- session ---------- */
+
+// When the portal and the API live on different sites, browsers (Safari always, others
+// in private windows) refuse the session cookie. The API then hands the session token to
+// the portal in the sign-in answer, and the portal sends it back as a bearer token.
+const SESSION_KEY = 'weber-admin-session'
+
+const readSession = () => {
+  try {
+    return localStorage.getItem(SESSION_KEY)
+  } catch {
+    return null
+  }
+}
+
+let sessionToken: string | null = readSession()
+
+function storeSession(token: string | null) {
+  sessionToken = token
+  try {
+    if (token) localStorage.setItem(SESSION_KEY, token)
+    else localStorage.removeItem(SESSION_KEY)
+  } catch {
+    // Storage unavailable: the session then only lasts until the page is reloaded.
+  }
+}
+
 type ErrorBody = { error?: string; message?: string; errors?: Record<string, string> }
 
 async function request<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (sessionToken) headers.Authorization = `Bearer ${sessionToken}`
+  if (body !== undefined && !(body instanceof FormData)) headers['Content-Type'] = 'application/json'
+
   let response: Response
   try {
     response = await fetch(`${API_BASE}${path}`, {
       method,
       credentials: 'include',
-      ...(body instanceof FormData
-        ? { body }
-        : body !== undefined
-          ? { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }
-          : {}),
+      ...(Object.keys(headers).length ? { headers } : {}),
+      ...(body instanceof FormData ? { body } : body !== undefined ? { body: JSON.stringify(body) } : {}),
     })
   } catch {
-    throw new ApiError(0, 'The server could not be reached. Check your connection and that the API is running.')
+    throw new ApiError(
+      0,
+      `The admin API could not be reached (${API_BASE || 'this site'}). Check the API address and that the API lists the portal under CORS_ORIGIN.`,
+    )
   }
 
   const data = (await response.json().catch(() => null)) as (ErrorBody & T) | null
   if (!response.ok) {
-    if (response.status === 401 && !path.endsWith('/auth/login')) unauthorizedHandler?.()
+    if (response.status === 401 && !path.endsWith('/auth/login')) {
+      storeSession(null)
+      unauthorizedHandler?.()
+    }
     const problem = data as ErrorBody | null
     throw new ApiError(
       response.status,
@@ -72,9 +120,19 @@ const productBody = (data: Partial<ProductInput>, image?: File | null) => {
 
 export const api = {
   me: () => request<{ ok: true; admin: Admin }>('GET', '/api/admin/auth/me'),
-  login: (input: { email: string; password: string; remember: boolean }) =>
-    request<{ ok: true; admin: Admin }>('POST', '/api/admin/auth/login', input),
-  logout: () => request<{ ok: true }>('POST', '/api/admin/auth/logout'),
+  login: async (input: { email: string; password: string; remember: boolean }) => {
+    const result = await request<{ ok: true; admin: Admin; token?: string }>('POST', '/api/admin/auth/login', input)
+    // A token only arrives when the API is on another site; otherwise the session is the cookie.
+    storeSession(result.token ?? null)
+    return result
+  },
+  logout: async () => {
+    try {
+      return await request<{ ok: true }>('POST', '/api/admin/auth/logout')
+    } finally {
+      storeSession(null)
+    }
+  },
 
   products: () => request<{ ok: true; storeUrl: string; products: Product[] }>('GET', '/api/admin/products'),
   createProduct: (data: ProductInput, image?: File | null) =>
@@ -92,8 +150,29 @@ export const api = {
     })}`),
   updateOrder: (id: string, status: OrderStatus, note: string) =>
     request<{ ok: true; order: Order }>('PATCH', `/api/admin/orders/${id}`, { status, note }),
+  proofLink: (submissionId: string) =>
+    request<{ ok: true; url: string }>('GET', `/api/admin/payment-submissions/${submissionId}/proof?format=json`),
 }
 
-/** URL of a customer's payment screenshot (opens in a new tab; the API redirects to Cloudinary). */
-export const proofUrl = (submissionId: string) =>
-  `${API_BASE}/api/admin/payment-submissions/${submissionId}/proof`
+/**
+ * Opens a customer's payment screenshot in a new tab. A plain link cannot carry the
+ * session once the API lives on another site, so the API is asked for the picture's
+ * address first. Call it straight from a click handler.
+ */
+export async function openProof(submissionId: string) {
+  // Opening the tab inside the click keeps the pop-up blockers quiet.
+  const tab = window.open('', '_blank')
+  if (tab) tab.opener = null
+  try {
+    const { url } = await api.proofLink(submissionId)
+    const target = /^https?:\/\//i.test(url) ? url : `${API_BASE}${url}`
+    if (tab) {
+      tab.location.replace(target)
+    } else if (!window.open(target, '_blank', 'noopener')) {
+      throw new ApiError(0, 'Allow pop-ups for this site to see the payment proof.')
+    }
+  } catch (error) {
+    tab?.close()
+    notifyHandler?.(messageOf(error), 'error')
+  }
+}
