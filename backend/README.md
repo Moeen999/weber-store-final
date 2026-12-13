@@ -20,12 +20,13 @@ admin portal ─► admin (:3001) ──/api/*──► admin API (admin-backend
 | `MONGODB_URI` | Atlas connection string (keep a db name in the path) |
 | `JWT_SECRET` | Reseller session cookies |
 | `SMTP_HOST/PORT/SECURE/USER/PASS`, `MAIL_FROM`, `NOTIFY_EMAIL` | All outgoing email (order/payment/reseller/review alerts). Gmail needs an *app password*. |
-| `APP_OPENAI_API_KEY` | Weber AI Assistant |
+| `AI_PROVIDER`, `GEMINI_API_KEY`, `APP_OPENAI_API_KEY`, `AI_MODEL` | Weber AI Assistant — Google Gemini (free tier) or OpenAI |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Optional admin alerts |
 | `CLOUDINARY_*` | Payment-proof screenshots (nothing is saved on this server) |
 | `SITE_URL`, `CORS_ORIGIN`, `PORT` | Storefront URL, allowed origins, port |
 
-Checks: `npm run check:email` (sends one real test mail), `npm run check:cloudinary`.
+Checks: `npm run check:email` (sends one real test mail), `npm run check:cloudinary`,
+`npm run check:ai` (asks the assistant's model one question, prints which models the key can use).
 
 ## 2. Run
 

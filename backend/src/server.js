@@ -1,6 +1,6 @@
 import { createApp } from './app.js'
 import { disconnectDB, startDB } from './config/db.js'
-import { emailConfigured, env } from './config/env.js'
+import { aiProvider, emailConfigured, env } from './config/env.js'
 import { dbState } from './middleware/error.js'
 import { ensureCatalogueSeeded } from './services/catalogue.js'
 import { storageStatus } from './services/storage.js'
@@ -43,7 +43,9 @@ async function start() {
     console.log(`  storefront origin : ${env.corsOrigins.join(', ')}`)
     console.log(`  mongodb           : ${dbLabel()}`)
     console.log(`  email (SMTP)      : ${emailConfigured() ? 'configured' : 'not configured'}`)
-    console.log(`  ai assistant      : ${env.openaiApiKey ? 'configured' : 'not configured'}`)
+    console.log(
+      `  ai assistant      : ${aiProvider() ? `${aiProvider()} (key set)` : 'not configured — add GEMINI_API_KEY to .env'}`,
+    )
     console.log(`  payment proofs    : ${storageLabel(storage.mode)}`)
   })
 
