@@ -43,8 +43,10 @@ export const env = {
   // after the admin changes a product.
   revalidateSecret: process.env.REVALIDATE_SECRET ?? '',
 
-  // AI assistant
-  openaiApiKey: process.env.APP_OPENAI_API_KEY ?? '',
+  // AI assistant. AI_PROVIDER is "gemini" or "openai"; when unset, a Gemini key wins.
+  aiModel: (process.env.AI_MODEL ?? '').trim(),
+  geminiApiKey: (process.env.GEMINI_API_KEY ?? '').trim(),
+  openaiApiKey: (process.env.APP_OPENAI_API_KEY ?? '').trim(),
 
   // Telegram bot integration (admin alerts)
   telegram: {
@@ -66,6 +68,16 @@ export const env = {
 
 export const emailConfigured = () =>
   Boolean(env.smtp.host && env.smtp.user && env.smtp.pass && env.mailFrom)
-export const aiConfigured = () => Boolean(env.openaiApiKey)
+const AI_KEYS = { gemini: 'geminiApiKey', openai: 'openaiApiKey' }
+
+/** The assistant's provider ("gemini" or "openai"), or null when no usable key is set. */
+export const aiProvider = () => {
+  const wanted = String(process.env.AI_PROVIDER ?? '').trim().toLowerCase()
+  if (wanted) return env[AI_KEYS[wanted]] ? wanted : null
+  if (env.geminiApiKey) return 'gemini'
+  if (env.openaiApiKey) return 'openai'
+  return null
+}
+export const aiConfigured = () => aiProvider() !== null
 export const telegramConfigured = () =>
   Boolean(env.telegram.botToken && env.telegram.chatId)

@@ -1,21 +1,25 @@
-import OpenAI from 'openai'
-import { aiConfigured, env } from '../config/env.js'
+import { aiConfigured, aiProvider, env } from '../config/env.js'
 import { clientIp } from '../lib/request.js'
 import { sha256 } from '../lib/auth.js'
 import { rateLimit } from '../lib/rateLimit.js'
 import { asyncHandler } from '../middleware/error.js'
+import {
+  createAiClient,
+  modelOverloaded,
+  modelUnusable,
+  rejectModel,
+  usableModels,
+} from '../services/aiProvider.js'
 import { retrieveWeberKnowledge } from '../services/knowledge.js'
 
 /* ---------- constants (ported from the storefront's assistant) ---------- */
 
 const GENERAL_WHATSAPP = 'https://wa.me/923098367805'
 const DEVELOPMENT_WHATSAPP = 'https://wa.me/923356886884'
-const PREFERRED_MODELS = ['gpt-4.1-mini', 'gpt-4o-mini']
 const MAX_MESSAGE_LENGTH = 1_000
 const MAX_HISTORY_MESSAGES = 8
 const MAX_HISTORY_CHARACTERS = 8_000
 const checkRateLimit = rateLimit({ windowMs: 5 * 60_000, max: 12 })
-let selectedModelPromise
 
 const allowedLinks = new Set([
   '/',
@@ -133,6 +137,95 @@ const languageOf = (message) => {
   return 'english'
 }
 
+// Said again with every request: on its own, a small model drifts to Roman Urdu even
+// when the customer wrote in Urdu script.
+const replyLanguage = (message) => {
+  const language = languageOf(message)
+  if (language === 'urdu') {
+    return 'Urdu script (Arabic letters), exactly as the customer wrote — not Roman Urdu.'
+  }
+  if (language === 'roman-urdu') return 'Roman Urdu (Urdu written in English letters), as the customer wrote.'
+  return 'English.'
+}
+
+/* ---------- knowledge lookup for Urdu-script questions ---------- */
+
+// The knowledge lookup works by matching words, and the catalogue is written in English.
+// These are the Urdu-script spellings of what customers ask about most; when one occurs
+// in a question its English word is added to the lookup (the model still sees the
+// original question).
+const URDU_HINTS = [
+  ['نیٹ فلکس', 'Netflix'],
+  ['نیٹفلکس', 'Netflix'],
+  ['اسپاٹی', 'Spotify'],
+  ['اسپوٹی', 'Spotify'],
+  ['سپاٹی', 'Spotify'],
+  ['سپوٹی', 'Spotify'],
+  ['یوٹیوب', 'YouTube'],
+  ['یو ٹیوب', 'YouTube'],
+  ['لنکڈ', 'LinkedIn'],
+  ['کیپ کٹ', 'CapCut'],
+  ['کیپکٹ', 'CapCut'],
+  ['نارڈ', 'NordVPN'],
+  ['ہگز فیلڈ', 'Higgsfield'],
+  ['ہگس فیلڈ', 'Higgsfield'],
+  ['اٹوڈیسک', 'Autodesk'],
+  ['آٹو ڈیسک', 'Autodesk'],
+  ['آٹوڈیسک', 'Autodesk'],
+  ['فگما', 'Figma'],
+  ['اڈوبی', 'Adobe'],
+  ['ادوبی', 'Adobe'],
+  ['مائیکروسافٹ', 'Microsoft'],
+  ['ورڈپریس', 'WordPress'],
+  ['کینوا', 'Canva'],
+  ['چیٹ جی', 'ChatGPT'],
+  ['کلاؤڈ', 'Claude'],
+  ['قیمت', 'price'],
+  ['کتن', 'how much'],
+  ['ڈیلیوری', 'delivery'],
+  ['دلیوری', 'delivery'],
+  ['ادائیگی', 'payment'],
+  ['پیمنٹ', 'payment'],
+  ['جاز کیش', 'JazzCash'],
+  ['ایزی پیسہ', 'Easypaisa'],
+  ['ایز پیسہ', 'Easypaisa'],
+  ['بیننس', 'Binance'],
+  ['بینک', 'bank'],
+  ['ریفنڈ', 'refund'],
+  ['ڈسکاؤنٹ', 'discount'],
+  ['رعایت', 'discount'],
+  ['اکاؤنٹ', 'account'],
+  ['سبسکرپشن', 'subscription'],
+  ['ویچر', 'voucher'],
+  ['ایکٹیویشن', 'activation'],
+  ['مہین', 'months'],
+  ['ریسلر', 'reseller'],
+]
+
+const normaliseUrdu = (text) =>
+  String(text ?? '')
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[\u064b-\u065f\u0670]/g, '')
+    .replace(/\s+/g, ' ')
+
+/** The chat window shows plain text, and models sometimes add markdown emphasis. */
+const withoutMarkdown = (text) =>
+  String(text ?? '')
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+    .replace(/__([^_\n]+)__/g, '$1')
+    .replace(/(^|[\s(«"'])\*([^*\n]+)\*(?=$|[\s).,!?:;»"'])/g, '$1$2')
+    .replace(/`([^`\n]+)`/g, '$1')
+
+/** The question for the knowledge lookup, with English words for the Urdu ones it contains. */
+const withUrduHints = (text) => {
+  const normalised = normaliseUrdu(text)
+  const hints = URDU_HINTS.filter(([urdu]) => normalised.includes(normaliseUrdu(urdu))).map(
+    ([, english]) => english,
+  )
+  return hints.length ? `${text} ${[...new Set(hints)].join(' ')}` : text
+}
+
 const FALLBACK = {
   english:
     "I don't have confirmed information about that specific detail right now. For more information, please contact our team on WhatsApp.",
@@ -171,24 +264,86 @@ const supportUrl = (kind, question) => {
   return `${kind === 'development' ? DEVELOPMENT_WHATSAPP : GENERAL_WHATSAPP}?text=${encodeURIComponent(message)}`
 }
 
-const chooseAvailableModel = async (client) => {
-  if (!selectedModelPromise) {
-    selectedModelPromise = client.models
-      .list()
-      .then((page) => {
-        const available = new Set(page.data.map((model) => model.id))
-        const selected = PREFERRED_MODELS.find((model) => available.has(model))
-        if (!selected) {
-          throw new Error('No supported chat model is available to this OpenAI project.')
-        }
-        return selected
-      })
-      .catch((error) => {
-        selectedModelPromise = undefined
-        throw error
-      })
+const invalidResponse = (detail) =>
+  Object.assign(new Error(`unusable answer: ${detail}`), { name: 'InvalidProviderResponse' })
+
+const incompleteResponse = (provider, detail) =>
+  Object.assign(new Error(`${provider} returned an incomplete response (${detail}).`), {
+    name: 'InvalidProviderResponse',
+  })
+
+/** The model's answer as an object; anything else counts as an unusable answer. */
+const parseAnswer = (text) => {
+  let answer
+  try {
+    answer = JSON.parse(text)
+  } catch {
+    // A small model now and then wraps the object in a code fence or a remark.
+    const first = text.indexOf('{')
+    const last = text.lastIndexOf('}')
+    try {
+      answer = first < 0 || last <= first ? null : JSON.parse(text.slice(first, last + 1))
+    } catch {
+      answer = null
+    }
   }
-  return selectedModelPromise
+  if (!answer || typeof answer.answer !== 'string' || !answer.answer.trim()) {
+    throw invalidResponse('no answer text')
+  }
+  return answer
+}
+
+/** OpenAI's Responses API, with the answer's JSON shape strictly enforced. */
+const openaiAnswer = async (client, model, instructions, conversation, safetyIdentifier) => {
+  const completion = await client.responses.create({
+    model,
+    instructions,
+    input: conversation,
+    max_output_tokens: 900,
+    safety_identifier: safetyIdentifier,
+    store: false,
+    text: {
+      format: {
+        name: 'weber_support_answer',
+        type: 'json_schema',
+        strict: true,
+        schema: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            answer: { type: 'string' },
+            links: { type: 'array', maxItems: 3, items: { type: 'string' } },
+            needsSupport: { type: 'boolean' },
+            supportKind: { type: 'string', enum: ['general', 'development', 'none'] },
+          },
+          required: ['answer', 'links', 'needsSupport', 'supportKind'],
+        },
+      },
+    },
+  })
+  if (!completion.output_text || completion.status !== 'completed') {
+    throw incompleteResponse('OpenAI', `status "${completion.status}"`)
+  }
+  return { text: completion.output_text, totalTokens: completion.usage?.total_tokens }
+}
+
+/**
+ * Google's OpenAI-compatible endpoint, in JSON mode: the instructions above fix the
+ * object's shape, and the caller checks everything the model filled in.
+ */
+const geminiAnswer = async (client, model, instructions, conversation) => {
+  const completion = await client.chat.completions.create({
+    model,
+    messages: [{ role: 'system', content: instructions }, ...conversation],
+    response_format: { type: 'json_object' },
+    // Thinking models spend part of this budget before they answer.
+    max_tokens: 4_000,
+  })
+  const choice = completion.choices?.[0]
+  if (!choice?.message?.content || choice.finish_reason !== 'stop') {
+    throw incompleteResponse('Gemini', choice ? `finish reason "${choice.finish_reason}"` : 'no choice')
+  }
+  return { text: choice.message.content, totalTokens: completion.usage?.total_tokens }
 }
 
 const providerIssue = (error) => {
@@ -269,7 +424,7 @@ export const chat = asyncHandler(async (req, res) => {
   }
 
   if (!aiConfigured()) {
-    console.error('[ai-support] APP_OPENAI_API_KEY is missing')
+    console.error('[ai-support] no AI key is set — add GEMINI_API_KEY to the .env file')
     return res.set(NO_STORE).status(503).json({
       ok: false,
       issue: 'configuration',
@@ -280,10 +435,12 @@ export const chat = asyncHandler(async (req, res) => {
   let attemptedModel
   try {
     const knowledge = await retrieveWeberKnowledge({
-      query: [...history, { role: 'user', content: message }]
-        .slice(-4)
-        .map((item) => item.content)
-        .join(' '),
+      query: withUrduHints(
+        [...history, { role: 'user', content: message }]
+          .slice(-4)
+          .map((item) => item.content)
+          .join(' '),
+      ),
       origin: env.siteUrl,
     })
     const context = knowledge
@@ -293,54 +450,50 @@ export const chat = asyncHandler(async (req, res) => {
       )
       .join('\n\n')
 
-    const client = new OpenAI({ apiKey: env.openaiApiKey, timeout: 18_000, maxRetries: 0 })
-    const model = await chooseAvailableModel(client)
-    attemptedModel = model
-    const completion = await client.responses.create({
-      model,
-      instructions: `${systemInstructions}\n\nALLOWED LINKS:\n${[...allowedLinks].join('\n')}\n\nVERIFIED WEBER STORE CONTEXT:\n${context}`,
-      input: [...history, { role: 'user', content: message }],
-      max_output_tokens: 900,
-      safety_identifier: sha256(clientIp(req)),
-      store: false,
-      text: {
-        format: {
-          name: 'weber_support_answer',
-          type: 'json_schema',
-          strict: true,
-          schema: {
-            type: 'object',
-            additionalProperties: false,
-            properties: {
-              answer: { type: 'string' },
-              links: { type: 'array', maxItems: 3, items: { type: 'string' } },
-              needsSupport: { type: 'boolean' },
-              supportKind: { type: 'string', enum: ['general', 'development', 'none'] },
-            },
-            required: ['answer', 'links', 'needsSupport', 'supportKind'],
-          },
-        },
-      },
-    })
-    const text = completion.output_text
-    if (!text || completion.status !== 'completed') {
-      throw Object.assign(new Error('OpenAI returned an incomplete response.'), {
-        name: 'InvalidProviderResponse',
-      })
-    }
+    const provider = aiProvider()
+    const client = createAiClient()
+    const instructions = `${systemInstructions}\n\nREPLY LANGUAGE: ${replyLanguage(message)}\n\nALLOWED LINKS:\n${[...allowedLinks].join('\n')}\n\nVERIFIED WEBER STORE CONTEXT:\n${context}`
+    const conversation = [...history, { role: 'user', content: message }]
+    const safetyIdentifier = sha256(clientIp(req))
+
+    // Every model in turn until one gives a usable answer. Time-outs and rate limits
+    // end the request as they are; anything else is worth another try.
+    const attempts = await usableModels(client)
+    const startedAt = Date.now()
     let answer
-    try {
-      answer = JSON.parse(text)
-    } catch {
-      throw Object.assign(new Error('OpenAI returned invalid structured output.'), {
-        name: 'InvalidProviderResponse',
-      })
+    let totalTokens
+    let failure
+    let retried = false
+    for (let index = 0; index < attempts.length; index += 1) {
+      const model = attempts[index]
+      attemptedModel = model
+      try {
+        const result =
+          provider === 'gemini'
+            ? await geminiAnswer(client, model, instructions, conversation)
+            : await openaiAnswer(client, model, instructions, conversation, safetyIdentifier)
+        answer = parseAnswer(result.text)
+        totalTokens = result.totalTokens
+        failure = null
+        break
+      } catch (error) {
+        const unusable = modelUnusable(error)
+        const malformed = error?.name === 'InvalidProviderResponse'
+        if (!unusable && !malformed && !modelOverloaded(error)) throw error
+        // This key cannot use that model at all: remember it.
+        if (unusable) rejectModel(model)
+        // A lone pinned model gets a second try when only its answer was unusable.
+        if (malformed && index === attempts.length - 1 && !retried) {
+          retried = true
+          attempts.push(model)
+        }
+        failure = error
+        console.warn(`[ai-support] ${model} could not answer (${error.message}) — trying again`)
+        // Do not keep a customer waiting for a long row of slow models.
+        if (Date.now() - startedAt > 25_000) break
+      }
     }
-    if (typeof answer.answer !== 'string' || !answer.answer.trim()) {
-      throw Object.assign(new Error('OpenAI returned an empty answer.'), {
-        name: 'InvalidProviderResponse',
-      })
-    }
+    if (failure) throw failure
     const links = Array.isArray(answer.links)
       ? answer.links
           .filter((link) => typeof link === 'string' && allowedLinks.has(link))
@@ -351,16 +504,20 @@ export const chat = asyncHandler(async (req, res) => {
         ? answer.supportKind
         : 'none'
     const needsSupport = answer.needsSupport === true && supportKind !== 'none'
-    const fallback = needsSupport ? FALLBACK[languageOf(message)] : ''
-    const finalAnswer =
-      fallback && !answer.answer.includes(fallback)
-        ? `${answer.answer.trim()}\n\n${fallback}`
-        : answer.answer.trim()
+    const language = languageOf(message)
+    let finalAnswer = withoutMarkdown(answer.answer.trim())
+    if (needsSupport) {
+      // The model sometimes uses the fallback sentence in another language: keep only
+      // the one in the customer's language, and make sure it is there.
+      for (const [other, sentence] of Object.entries(FALLBACK)) {
+        if (other !== language) finalAnswer = finalAnswer.split(sentence).join('').trim()
+      }
+      if (!finalAnswer.includes(FALLBACK[language])) {
+        finalAnswer = `${finalAnswer}\n\n${FALLBACK[language]}`.trim()
+      }
+    }
 
-    console.info('[ai-support] request_succeeded', {
-      model,
-      totalTokens: completion.usage?.total_tokens,
-    })
+    console.info('[ai-support] request_succeeded', { provider, model: attemptedModel, totalTokens })
     return res.set(NO_STORE).json({
       ok: true,
       answer: finalAnswer.slice(0, 6_000),
@@ -374,6 +531,7 @@ export const chat = asyncHandler(async (req, res) => {
       model: attemptedModel,
       status: error?.status,
       code: error?.code,
+      detail: error?.message,
     })
     const status =
       issue === 'rate_limit'
