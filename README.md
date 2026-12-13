@@ -79,9 +79,10 @@ API health: `/api/health` on either API.
   the portal's address.
 - **Storefront → Vercel or Hostinger.** Root Directory `frontend`, set `BACKEND_URL`
   (the hosted store backend) and `REVALIDATE_SECRET` **before deploying**.
-- **Store backend → any Node host** (Hostinger, Render, Railway, …): Node 24,
-  `npm install` + `npm start`, keys from `backend/README.md`. Its `SITE_URL` must point
-  at the storefront.
+- **Store backend → Vercel (for testing).** New project, Root Directory `backend`,
+  Framework Preset *Other*. Keys: see `backend/README.md` (the same as the local
+  `backend/.env`). Then set the storefront's `BACKEND_URL` to its address and redeploy
+  the storefront. It also runs on any host with Node 24: `npm install` + `npm start`.
 - **Images are stored directly in git** — `frontend/.gitattributes` keeps Git LFS away
   from them; keep it.
 

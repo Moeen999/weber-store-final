@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "description": "Weber Store — Next.js storefront (frontend/) + store API (backend/) + admin portal (admin/) + admin API (admin-backend/)",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "setup": "npm install --prefix backend && npm install --prefix frontend && npm install --prefix admin && npm install --prefix admin-backend",
     "dev:backend": "npm run dev --prefix backend",

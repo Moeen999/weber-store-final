@@ -83,7 +83,7 @@ the same database. Nothing is copied between the two projects, so when a schema 
 ```
 backend/
 ├── src/
-│   ├── server.js            # boot: DB connect, catalogue seed, SMTP check
+│   ├── server.js            # boot on a normal server: DB connect, catalogue seed, listen
 │   ├── app.js               # Express app (cors, json, sessions, routes)
 │   ├── routes/index.js      # storefront routes → controllers
 │   ├── controllers/         # order, reseller, payment, review, aiSupport, bot, catalogue
@@ -91,13 +91,31 @@ backend/
 │   ├── models/              # Mongoose schemas
 │   ├── middleware/          # reseller sessions, errors
 │   ├── lib/                 # auth, email (SMTP), telegram, rate limit
-│   ├── config/              # env, db, paths, register.mjs + ts-hooks.mjs
-│   └── shared/index.js      # re-exports the storefront's shared TS modules
-└── scripts/                 # seed-payment-settings, check-email, check-cloudinary, import-graph
+│   ├── config/              # env, db, paths
+│   └── shared/index.js      # the storefront's shared modules (the copies in storefront/)
+├── storefront/              # copies of the storefront's catalogue, prices and validation
+├── api/index.js             # Vercel entry (vercel.json sends every request here)
+└── scripts/                 # sync-storefront, seed-payment-settings, check-email, check-cloudinary, check-ai
 ```
 
 ### One source of truth for prices and rules
 
-The backend imports these storefront modules directly (Node 24 strips the TypeScript):
-`catalogue.ts` (the built-in catalogue), `reseller-pricing.ts` (discount rules),
-`reseller-validation.ts`, `review-validation.ts`.
+The API uses the storefront's own modules for the built-in catalogue, the discount
+rules and validation. Copies of them live in `storefront/`, so `backend/` runs on its
+own (Vercel deploys only this folder). `npm run sync:storefront` refreshes the copies
+from `frontend/src`, and also runs by itself before `npm run dev` / `npm start`. After
+changing one of those storefront files, commit the updated files in `storefront/`.
+
+## 7. Deploy to Vercel (for testing)
+
+1. **Add New → Project**, import the repo, **Root Directory `backend`**. `vercel.json`
+   sets the rest: no framework, and every request goes to `api/index.js`.
+2. **Environment Variables** (Production) — the same values as the local `.env`:
+   `MONGODB_URI`, `JWT_SECRET`, `CORS_ORIGIN` and `SITE_URL` (the storefront's address),
+   the SMTP keys, the Cloudinary keys, `AI_PROVIDER=gemini` and `GEMINI_API_KEY`.
+3. Deploy, then open `https://<project>.vercel.app/api/health` — it should answer
+   `{"ok":true,"service":"weber-store-api","db":true}`.
+4. On the **storefront's** project set `BACKEND_URL` to this address (no trailing slash)
+   and `REVALIDATE_SECRET`, then redeploy the storefront.
+
+On a normal server instead (any host with Node 24): `npm install`, `npm start`, same keys.

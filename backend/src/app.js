@@ -8,6 +8,8 @@ import { attachReseller } from './middleware/auth.js'
 export function createApp() {
   const app = express()
   app.set('trust proxy', 1)
+  // Plain `key=value` query strings (Express 4 would otherwise parse nested objects).
+  app.set('query parser', 'simple')
   app.disable('x-powered-by')
 
   // Only needed for direct (non-proxied) browser calls — the storefront normally
