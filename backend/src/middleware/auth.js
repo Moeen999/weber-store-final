@@ -7,10 +7,14 @@ import { env } from '../config/env.js'
 /** Attaches `req.reseller` when a valid session cookie is present; never blocks. */
 export async function attachReseller(req, _res, next) {
   req.reseller = null
-  const payload = verifySession(readSessionToken(req))
-  if (payload?.sub && !payload.scope && dbState.ready) {
-    const reseller = await Reseller.findById(payload.sub).lean()
-    if (reseller) req.reseller = { ...reseller, id: String(reseller._id) }
+  try {
+    const payload = verifySession(readSessionToken(req))
+    if (payload?.sub && !payload.scope && dbState.ready) {
+      const reseller = await Reseller.findById(payload.sub).lean()
+      if (reseller) req.reseller = { ...reseller, id: String(reseller._id) }
+    }
+  } catch (error) {
+    return next(error)
   }
   next()
 }
