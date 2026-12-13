@@ -5,10 +5,12 @@
 //   npm run sync:storefront     (also runs by itself before `npm run dev` / `npm start`)
 //
 // The storefront's files stay the single source: edit them in frontend/src, then run
-// this. Their imports are rewritten to relative paths with explicit extensions, so
-// plain Node loads the copies without a resolver hook. When frontend/ is not next to
-// backend/ (during a deployment), nothing is copied and the committed copies are used.
+// this. The copies are plain JavaScript with relative imports ending in ".js", so
+// plain Node loads them everywhere and nothing has to be compiled at deploy time.
+// When frontend/ is not next to backend/ (during a deployment), nothing is generated
+// and the committed copies are used.
 import fs from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -28,12 +30,21 @@ const ENTRY_MODULES = [
   'lib/reseller-validation.ts',
 ]
 
-const toPosix = (value) => value.split(path.sep).join('/')
-
-if (!fs.existsSync(path.join(source, ENTRY_MODULES[0]))) {
-  console.log('[sync-storefront] frontend/ is not next to backend/ — using the committed copies in storefront/.')
+const keepCommittedCopies = (reason) => {
+  console.log(`[sync-storefront] ${reason} — using the committed copies in storefront/.`)
   process.exit(0)
 }
+
+if (!fs.existsSync(path.join(source, ENTRY_MODULES[0]))) {
+  keepCommittedCopies('frontend/ is not next to backend/')
+}
+if (typeof stripTypeScriptTypes !== 'function') {
+  keepCommittedCopies('this Node.js version cannot convert the storefront files')
+}
+
+const toPosix = (value) => value.split(path.sep).join('/')
+/** Where a storefront file ends up in storefront/ (TypeScript in, JavaScript out). */
+const outputPathOf = (sourcePath) => sourcePath.replace(/\.tsx?$/, '.js').replace(/\.mts$/, '.mjs')
 
 const SUFFIXES = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
 
@@ -63,19 +74,19 @@ while (queue.length) {
   code = code.replace(IMPORT, (whole, lead, quote, specifier) => {
     const dependency = resolveModule(specifier, relative)
     if (!seen.has(dependency)) queue.push(dependency)
-    let rewritten = path.posix.relative(path.posix.dirname(relative), dependency)
+    let rewritten = path.posix.relative(path.posix.dirname(outputPathOf(relative)), outputPathOf(dependency))
     if (!rewritten.startsWith('.')) rewritten = `./${rewritten}`
     return `${lead}${quote}${rewritten}${quote}`
   })
   outputs.set(
-    relative,
-    `// Copied from frontend/src/${relative} by \`npm run sync:storefront\` — edit the storefront's file, not this one.\n${code}`,
+    outputPathOf(relative),
+    `// Generated from frontend/src/${relative} by \`npm run sync:storefront\` — edit the storefront's file, not this one.\n${stripTypeScriptTypes(code, { mode: 'strip' })}`,
   )
 }
 
 const changed = []
 for (const [relative, code] of outputs) {
-  const file = path.join(target, relative)
+  const file = path.join(target, ...relative.split('/'))
   if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === code) continue
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, code)

@@ -1,5 +1,5 @@
-// Copied from frontend/src/data/product-images.ts by `npm run sync:storefront` — edit the storefront's file, not this one.
-import type { Product } from './catalogue.ts'
+// Generated from frontend/src/data/product-images.ts by `npm run sync:storefront` — edit the storefront's file, not this one.
+                                             
 
 /**
  * Product image assets uploaded through the Figma Make project.
@@ -11,12 +11,12 @@ import type { Product } from './catalogue.ts'
  * Brand keys are lowercase and ignore spaces and punctuation. For example,
  * "NordVPN" becomes "nordvpn" and "Wispr Flow" becomes "wisprflow".
  */
-type ProductImageAssets = {
-  byBrand: Record<string, string>
-  byProductId: Record<number, string>
-}
+                           
+                                 
+                                     
+ 
 
-export const productImageAssets: ProductImageAssets = {
+export const productImageAssets                     = {
   byBrand: {
     amazon: '/assets/product-logos/amazon.svg',
     apple: '/assets/product-logos/apple.svg',
@@ -85,7 +85,7 @@ export const productImageAssets: ProductImageAssets = {
   },
 }
 
-export const normalizeBrand = (brand: string) =>
+export const normalizeBrand = (brand        ) =>
   brand.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 const builtinByBrand = { ...productImageAssets.byBrand }
@@ -96,7 +96,7 @@ const builtinByProductId = { ...productImageAssets.byProductId }
  * portal) over the built-in artwork — in place, so `getProductImage` picks them
  * up. A brand without built-in artwork uses the first picture uploaded for it.
  */
-export function applyProductImages(products: Product[] = []) {
+export function applyProductImages(products            = []) {
   for (const key of Object.keys(productImageAssets.byBrand)) {
     if (!(key in builtinByBrand)) delete productImageAssets.byBrand[key]
   }
@@ -114,7 +114,7 @@ export function applyProductImages(products: Product[] = []) {
   }
 }
 
-export function getProductImage(product: Product) {
+export function getProductImage(product         ) {
   const productImage = productImageAssets.byProductId[product.id]
   const brandImage = product.brand
     ? productImageAssets.byBrand[normalizeBrand(product.brand)]

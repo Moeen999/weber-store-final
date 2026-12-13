@@ -1,33 +1,33 @@
-// Copied from frontend/src/data/catalogue-groups.ts by `npm run sync:storefront` — edit the storefront's file, not this one.
-import { catalogueProducts, type Product } from './catalogue.ts'
+// Generated from frontend/src/data/catalogue-groups.ts by `npm run sync:storefront` — edit the storefront's file, not this one.
+import { catalogueProducts,              } from './catalogue.js'
 
-export type CatalogueApplicationGroup = {
-  id: string
-  slug: string
-  name: string
-  heading: string
-  description: string
-  category: string
-  categories: string[]
-  products: Product[]
-  representativeProduct: Product
-  startingPrice: number
-  rating: number
-  sortId: number
-  searchText: string
-  itemLabel: 'Plans' | 'Products'
-  cardDescription?: string
-}
+                                         
+            
+              
+              
+                 
+                     
+                  
+                      
+                     
+                                
+                       
+                
+                
+                    
+                                 
+                          
+ 
 
-export type CatalogueListing =
-  | { type: 'application'; application: CatalogueApplicationGroup }
-  | { type: 'product'; product: Product }
+                              
+                                                                   
+                                         
 
-const applicationDetails: Record<
-  string,
-  Pick<CatalogueApplicationGroup, 'name' | 'heading' | 'description' | 'slug'> &
-    Partial<Pick<CatalogueApplicationGroup, 'itemLabel' | 'cardDescription'>>
-> = {
+const applicationDetails         
+         
+                                                                                
+                                                                             
+  = {
   linkedin: {
     name: 'LinkedIn',
     heading: 'LinkedIn Premium & Professional Plans',
@@ -89,15 +89,15 @@ const applicationDetails: Record<
   },
 }
 
-const normalizeApplication = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '')
+const normalizeApplication = (value        ) => value.toLowerCase().replace(/[^a-z0-9]/g, '')
 
-const toSlug = (value: string) =>
+const toSlug = (value        ) =>
   value
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
 
-const applicationIdentity = (product: Product) => {
+const applicationIdentity = (product         ) => {
   // Adobe Creative Cloud and Adobe Express are separate applications.
   if (product.brand === 'Adobe') {
     return product.name.startsWith('Adobe Creative Cloud') ? 'adobe' : `adobe-${product.id}`
@@ -108,13 +108,13 @@ const applicationIdentity = (product: Product) => {
 /* Every structure below is filled in by `rebuildGroups()`: once here for the
    built-in catalogue, and again whenever `applyCatalogueGroups()` runs. */
 
-export const catalogueApplicationGroups: CatalogueApplicationGroup[] = []
-export const catalogueListings: CatalogueListing[] = []
-const groupedProductIds = new Set<number>()
-const applicationByFirstProductId = new Map<number, CatalogueApplicationGroup>()
+export const catalogueApplicationGroups                              = []
+export const catalogueListings                     = []
+const groupedProductIds = new Set        ()
+const applicationByFirstProductId = new Map                                   ()
 
 function rebuildGroups() {
-  const productsByApplication = new Map<string, Product[]>()
+  const productsByApplication = new Map                   ()
   for (const product of catalogueProducts) {
     const identity = applicationIdentity(product)
     const current = productsByApplication.get(identity) ?? []
@@ -183,7 +183,7 @@ function rebuildGroups() {
   catalogueListings.splice(
     0,
     catalogueListings.length,
-    ...catalogueProducts.flatMap<CatalogueListing>((product): CatalogueListing[] => {
+    ...catalogueProducts.flatMap                  ((product)                     => {
       if (!groupedProductIds.has(product.id)) return [{ type: 'product', product }]
       const application = applicationByFirstProductId.get(product.id)
       return application ? [{ type: 'application', application }] : []
@@ -198,11 +198,11 @@ export function applyCatalogueGroups() {
 
 rebuildGroups()
 
-export function getCatalogueApplication(slug: string) {
+export function getCatalogueApplication(slug        ) {
   return catalogueApplicationGroups.find((application) => application.slug === slug)
 }
 
-export function matchesCatalogueSearch(searchText: string, query: string) {
+export function matchesCatalogueSearch(searchText        , query        ) {
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   return terms.every((term) => searchText.includes(term))
 }

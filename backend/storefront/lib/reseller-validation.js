@@ -1,23 +1,23 @@
-// Copied from frontend/src/lib/reseller-validation.ts by `npm run sync:storefront` — edit the storefront's file, not this one.
+// Generated from frontend/src/lib/reseller-validation.ts by `npm run sync:storefront` — edit the storefront's file, not this one.
 // SHARED MODULE — also imported by backend/ (Node type-stripping + backend/src/config/ts-hooks.mjs).
 // Keep it dependency-free apart from other @/lib or @/data modules.
-export type RegistrationInput = {
-  fullName: string
-  businessName: string
-  email: string
-  phoneNumber: string
-  whatsappNumber: string
-  country: string
-  password: string
-  confirmPassword: string
-  website?: string
-  socialMediaLinks: string[]
-  businessType: string
-  expectedMonthlyVolume: string
-  productsInterested: string[]
-  additionalInformation?: string
-  termsAccepted: boolean
-}
+                                 
+                  
+                      
+               
+                     
+                        
+                 
+                  
+                         
+                  
+                            
+                      
+                               
+                              
+                                
+                        
+ 
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const phonePattern = /^\+?[0-9][0-9\s()-]{7,18}$/
@@ -46,7 +46,7 @@ const productCategories = [
   'Writing & Research',
 ]
 
-export function normalizeHttpUrl(value: unknown) {
+export function normalizeHttpUrl(value         ) {
   const input = String(value ?? '').trim()
   if (!input) return ''
   const explicitScheme = /^[a-z][a-z0-9+.-]*:/i.test(input)
@@ -54,7 +54,7 @@ export function normalizeHttpUrl(value: unknown) {
     throw new Error('Only HTTP and HTTPS links are allowed.')
   }
   const candidate = /^https?:\/\//i.test(input) ? input : `https://${input}`
-  let parsed: URL
+  let parsed     
   try {
     parsed = new URL(candidate)
   } catch {
@@ -80,10 +80,10 @@ export function normalizeHttpUrl(value: unknown) {
   return parsed.toString()
 }
 
-export function validateRegistration(value: unknown) {
-  const data = (value && typeof value === 'object' ? value : {}) as Partial<RegistrationInput>
-  const errors: Record<string, string> = {}
-  const required: (keyof RegistrationInput)[] = [
+export function validateRegistration(value         ) {
+  const data = (value && typeof value === 'object' ? value : {})                              
+  const errors                         = {}
+  const required                              = [
     'fullName',
     'businessName',
     'email',
@@ -112,7 +112,7 @@ export function validateRegistration(value: unknown) {
   const submittedSocialLinks = Array.isArray(data.socialMediaLinks)
     ? data.socialMediaLinks.filter((link) => String(link ?? '').trim())
     : []
-  const socialMediaLinks: string[] = []
+  const socialMediaLinks           = []
   if (submittedSocialLinks.length > 10) {
     errors.socialMediaLinks = 'Add no more than 10 social media links.'
   } else {
@@ -144,7 +144,7 @@ export function validateRegistration(value: unknown) {
   }
   return {
     data: {
-      ...(data as RegistrationInput),
+      ...(data                     ),
       website,
       socialMediaLinks,
     },

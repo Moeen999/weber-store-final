@@ -101,10 +101,12 @@ backend/
 ### One source of truth for prices and rules
 
 The API uses the storefront's own modules for the built-in catalogue, the discount
-rules and validation. Copies of them live in `storefront/`, so `backend/` runs on its
-own (Vercel deploys only this folder). `npm run sync:storefront` refreshes the copies
-from `frontend/src`, and also runs by itself before `npm run dev` / `npm start`. After
-changing one of those storefront files, commit the updated files in `storefront/`.
+rules and validation. Copies of them, converted to plain JavaScript, live in
+`storefront/`, so `backend/` runs on its own (Vercel deploys only this folder) and
+nothing has to be compiled at deploy time. `npm run sync:storefront` refreshes the
+copies from `frontend/src`, and also runs by itself before `npm run dev` /
+`npm start`. After changing one of those storefront files, commit the updated files in
+`storefront/`.
 
 ## 7. Deploy to Vercel (for testing)
 

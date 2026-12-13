@@ -9,12 +9,12 @@
     "node": ">=24"
   },
   "scripts": {
-    "predev": "node scripts/sync-storefront.mjs",
+    "predev": "node --disable-warning=ExperimentalWarning scripts/sync-storefront.mjs",
     "dev": "node --disable-warning=ExperimentalWarning --watch src/server.js",
-    "prestart": "node scripts/sync-storefront.mjs",
+    "prestart": "node --disable-warning=ExperimentalWarning scripts/sync-storefront.mjs",
     "start": "node --disable-warning=ExperimentalWarning src/server.js",
-    "build": "node scripts/sync-storefront.mjs",
-    "sync:storefront": "node scripts/sync-storefront.mjs",
+    "build": "node --disable-warning=ExperimentalWarning scripts/sync-storefront.mjs",
+    "sync:storefront": "node --disable-warning=ExperimentalWarning scripts/sync-storefront.mjs",
     "graph": "node scripts/import-graph.mjs ../frontend",
     "seed:payment-settings": "node scripts/seed-payment-settings.mjs",
     "check:cloudinary": "node scripts/check-cloudinary.mjs",

@@ -1,25 +1,25 @@
-// Copied from frontend/src/lib/review-validation.ts by `npm run sync:storefront` — edit the storefront's file, not this one.
+// Generated from frontend/src/lib/review-validation.ts by `npm run sync:storefront` — edit the storefront's file, not this one.
 // SHARED MODULE — also imported by backend/ (Node type-stripping + backend/src/config/ts-hooks.mjs).
 // Keep it dependency-free apart from other @/lib or @/data modules.
-import { REVIEW_CATEGORIES, type ReviewCategory } from './review-types.ts'
+import { REVIEW_CATEGORIES,                     } from './review-types.js'
 
-type ReviewSubmission = {
-  fullName: string
-  email: string
-  category: ReviewCategory
-  productOrService: string
-  rating: number
-  title: string
-  review: string
-  orderReference?: string
-  consent: true
-}
+                         
+                  
+               
+                          
+                          
+                
+               
+                
+                         
+               
+ 
 
-type ReviewValidationResult =
-  | { valid: true; data: ReviewSubmission }
-  | { valid: false; errors: Record<string, string> }
+                             
+                                           
+                                                    
 
-const cleanText = (value: unknown, max: number) =>
+const cleanText = (value         , max        ) =>
   String(value ?? '')
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .replace(/\s+/g, ' ')
@@ -29,25 +29,25 @@ const cleanText = (value: unknown, max: number) =>
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 const categoryValues = new Set(REVIEW_CATEGORIES.map((category) => category.value))
 
-export function validateReviewSubmission(input: unknown): ReviewValidationResult {
+export function validateReviewSubmission(input         )                         {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return { valid: false, errors: { form: 'Please complete the review form.' } }
   }
 
-  const source = input as Record<string, unknown>
+  const source = input                           
   if (cleanText(source.website, 200)) {
     return { valid: false, errors: { form: 'The review could not be submitted.' } }
   }
 
   const fullName = cleanText(source.fullName, 80)
   const email = cleanText(source.email, 160).toLowerCase()
-  const category = cleanText(source.category, 60) as ReviewCategory
+  const category = cleanText(source.category, 60)                  
   const productOrService = cleanText(source.productOrService, 140)
   const title = cleanText(source.title, 120)
   const review = cleanText(source.review, 2000)
   const orderReference = cleanText(source.orderReference, 100)
   const rating = Number(source.rating)
-  const errors: Record<string, string> = {}
+  const errors                         = {}
 
   if (fullName.length < 2) errors.fullName = 'Please enter your full name.'
   if (!emailPattern.test(email)) errors.email = 'Please enter a valid email address.'

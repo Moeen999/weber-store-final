@@ -1,26 +1,26 @@
-// Copied from frontend/src/data/catalogue.ts by `npm run sync:storefront` — edit the storefront's file, not this one.
-export type Product = {
-  id: number
-  name: string
-  category: string
-  description: string
-  price: number
-  tag: string
-  visual: string
-  mark: string
-  brand?: string
-  duration?: string
-  originalPrice?: number
-  rating?: number
-  reviews?: number
-  delivery?: string
-  badge?: string
-  stock?: string
-  /** Picture uploaded through the admin portal (Cloudinary). */
-  image?: string
-}
+// Generated from frontend/src/data/catalogue.ts by `npm run sync:storefront` — edit the storefront's file, not this one.
+                       
+            
+              
+                  
+                     
+               
+             
+                
+              
+                
+                   
+                        
+                 
+                  
+                   
+                
+                
+                                                                
+                
+ 
 
-export const products: Product[] = [
+export const products            = [
   {
     id: 1,
     name: 'AI Workspace Pro',
@@ -83,21 +83,21 @@ export const products: Product[] = [
   },
 ]
 
-export type CatalogueRow = [
-  name: string,
-  brand: string,
-  category: string,
-  duration: string,
-  price: number,
-  originalPrice: number | null,
-  rating: number,
-  reviews: number | null,
-  delivery: string | null,
-  badge: string | null,
-  mark: string,
-]
+                            
+               
+                
+                   
+                   
+                
+                               
+                 
+                         
+                          
+                       
+               
+ 
 
-export const catalogueRows: CatalogueRow[] = [
+export const catalogueRows                 = [
   [
     'LinkedIn Premium Career (Voucher)',
     'LinkedIn',
@@ -844,7 +844,7 @@ export const catalogueRows: CatalogueRow[] = [
   ],
 ]
 
-const existingCatalogueProducts: Product[] = catalogueRows.map(
+const existingCatalogueProducts            = catalogueRows.map(
   (
     [name, brand, category, duration, price, originalPrice, rating, reviews, delivery, badge, mark],
     index,
@@ -867,7 +867,7 @@ const existingCatalogueProducts: Product[] = catalogueRows.map(
   }),
 )
 
-export const microsoftProducts: Product[] = [
+export const microsoftProducts            = [
   {
     id: 161,
     name: 'Microsoft Office 365 - Essential Apps',
@@ -1158,7 +1158,7 @@ export const microsoftProducts: Product[] = [
   },
 ]
 
-export const adobeIndividualProducts: Product[] = [
+export const adobeIndividualProducts            = [
   {
     id: 179,
     name: 'Adobe Creative Cloud Individual',
@@ -1193,19 +1193,19 @@ export const adobeIndividualProducts: Product[] = [
  * The catalogue as shipped in code. It is the storefront's fallback for whenever
  * the API — and with it the database-backed catalogue — cannot be reached.
  */
-export const builtinCatalogueProducts: Product[] = [
+export const builtinCatalogueProducts            = [
   ...existingCatalogueProducts,
   ...microsoftProducts,
   ...adobeIndividualProducts,
 ]
 
 /** The live catalogue. Starts as the built-in one; `applyCatalogue` replaces it in place. */
-export const catalogueProducts: Product[] = [...builtinCatalogueProducts]
+export const catalogueProducts            = [...builtinCatalogueProducts]
 
 export const allProducts = [...products, ...catalogueProducts]
-export type BrandLogoName = 'linkedin' | 'adobe' | 'capcut' | 'cursor'
+                                                                      
 // Products shown on the home page. `name` renames the product on that card only.
-const topPickSources: { id: number; name?: string; logo: BrandLogoName }[] = [
+const topPickSources                                                       = [
   { id: 101, name: 'LinkedIn Premium Career — Voucher', logo: 'linkedin' },
   { id: 102, name: 'LinkedIn Premium Career — Service via Login', logo: 'linkedin' },
   { id: 116, logo: 'adobe' },
@@ -1218,7 +1218,7 @@ const buildTopPicks = () =>
     return product ? [{ product: name ? { ...product, name } : product, logo }] : []
   })
 
-export const topPicks: { product: Product; logo: BrandLogoName }[] = buildTopPicks()
+export const topPicks                                              = buildTopPicks()
 
 /** Filter chips above the catalogue, in display order. */
 const builtinCategories = [
@@ -1239,7 +1239,7 @@ const builtinCategories = [
   'Automation',
 ]
 
-export const categories: string[] = [...builtinCategories]
+export const categories           = [...builtinCategories]
 
 /**
  * Makes `incoming` the live catalogue — in place, so every component that imports
@@ -1247,7 +1247,7 @@ export const categories: string[] = [...builtinCategories]
  * is not in `incoming` is simply not shown any more.
  * Always call `applyCatalogueGroups` right after it (see lib/catalogue-live.ts).
  */
-export function applyCatalogue(incoming: Product[]) {
+export function applyCatalogue(incoming           ) {
   catalogueProducts.splice(0, catalogueProducts.length, ...incoming)
   allProducts.splice(0, allProducts.length, ...products, ...catalogueProducts)
   topPicks.splice(0, topPicks.length, ...buildTopPicks())

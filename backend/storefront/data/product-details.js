@@ -1,10 +1,10 @@
-// Copied from frontend/src/data/product-details.ts by `npm run sync:storefront` — edit the storefront's file, not this one.
-export type ProductDetails = {
-  premiumFeatures: string[]
-  activationMethod: string[]
-  activationRequirements: string[]
-  importantNotes: string[]
-}
+// Generated from frontend/src/data/product-details.ts by `npm run sync:storefront` — edit the storefront's file, not this one.
+                              
+                           
+                            
+                                  
+                          
+ 
 
 const officialService = "Use only the product's official website or application."
 const confirmedFulfillment =
@@ -12,18 +12,18 @@ const confirmedFulfillment =
 const noPasswords = 'Never submit or store an account password in Weber Store forms.'
 
 const detail = (
-  premiumFeatures: string[],
-  activationMethod: string[],
-  activationRequirements: string[] = [],
-  importantNotes: string[] = [],
-): ProductDetails => ({
+  premiumFeatures          ,
+  activationMethod          ,
+  activationRequirements           = [],
+  importantNotes           = [],
+)                 => ({
   premiumFeatures,
   activationMethod,
   activationRequirements,
   importantNotes,
 })
 
-export const productDetailsById: Record<number, ProductDetails> = {
+export const productDetailsById                                 = {
   101: detail(
     [
       'Premium Career benefits',
@@ -1505,11 +1505,11 @@ export const productDetailsById: Record<number, ProductDetails> = {
   ),
 }
 
-export function getProductDetails(productId: number) {
+export function getProductDetails(productId        ) {
   return productDetailsById[productId]
 }
 
-const builtinProductDetails: Record<number, ProductDetails> = { ...productDetailsById }
+const builtinProductDetails                                 = { ...productDetailsById }
 let live = false
 
 /** True while the details come from the API (admin portal) rather than this file. */
@@ -1519,7 +1519,7 @@ export const detailsAreLive = () => live
  * Makes `incoming` the product details — in place, so `getProductDetails` and
  * every reader of `productDetailsById` see them. `null` restores this file's.
  */
-export function applyProductDetails(incoming: Record<number, ProductDetails> | null) {
+export function applyProductDetails(incoming                                       ) {
   for (const productId of Object.keys(productDetailsById)) {
     delete productDetailsById[Number(productId)]
   }
